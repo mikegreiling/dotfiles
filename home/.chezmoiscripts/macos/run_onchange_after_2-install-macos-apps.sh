@@ -73,6 +73,7 @@ cask "betterdisplay"
 cask "claudebar" # menu bar app for monitoring AI coding assistant usage quotas
 cask "firefox"
 cask "fluidvoice"
+cask "ghostty"
 cask "google-chrome"
 cask "kaleidoscope"
 cask "keepingyouawake"
