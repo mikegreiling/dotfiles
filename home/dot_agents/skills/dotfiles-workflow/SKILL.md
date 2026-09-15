@@ -40,7 +40,7 @@ Any changes to the following should be committed to the dotfiles repo via chezmo
 - MCP config files
 - Any other user-level configuration files managed by chezmoi
 
-Whenever making changes to these files, prompt the user to commit the changes to the dotfiles repository.
+Commit validated changes made for the user's requested work without asking for separate commit confirmation, unless the user asks to leave them uncommitted. Tell the user when you commit, including the commit hash and a concise description of its scope.
 
 ## Dotfiles Repository Location
 
@@ -50,12 +50,26 @@ Whenever making changes to these files, prompt the user to commit the changes to
 
 ## Committing Changes
 
-After running `chezmoi add <file>`:
+Keep each commit scoped to the intended work. The repository may already contain unrelated staged or unstaged changes from earlier `chezmoi add` operations; their presence does not authorize including them.
+
+- Inspect `git status --short`, `git diff`, and `git diff --cached` before editing or syncing to establish which changes already exist.
+- Sync only the live files changed for this task. Review the resulting source diff against that baseline; `chezmoi add` can also capture pre-existing edits in the same file.
+- Stage explicit source paths only when their entire diff belongs to the task. If a file mixes intended and unrelated changes, stage only the intended hunks.
+- Do not use blanket staging or commit shortcuts such as `git add -A`, `git add .`, or `git commit -a`.
+- Review the complete staged diff before committing. A plain `git commit` includes all staged changes, even if you just staged specific paths. If unrelated changes are already staged, use an isolated temporary index for the task's files or hunks so the user's existing index and working tree are preserved.
+- Write a commit message that describes exactly the included changes. After committing, verify the commit contents and remaining status, and report the commit to the user.
+
+For a task whose files contain only intended changes and whose index has no unrelated staged changes:
 
 ```bash
 cd ~/.local/share/chezmoi
-git add -A
+git status --short
+git diff --cached
+git add -- <source-path-for-this-task>
+git diff --cached
 git commit -m "Descriptive message about what changed"
+git show --stat --oneline HEAD
+git status --short
 ```
 
 Follow the chezmoi repository's own git workflow for pushing changes.

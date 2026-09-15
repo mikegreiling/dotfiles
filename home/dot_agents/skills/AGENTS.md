@@ -13,7 +13,7 @@ Currently: `atlassian-mcp-shim`, `bstock-demo-video`, `bstock-engineering`, `bst
 Rules (see the `dotfiles-workflow` skill for the full chezmoi procedure):
 
 - Edit the **live file** under `~/.agents/skills/` (never the chezmoi source copy), then `chezmoi add ~/.agents/skills/<name>` (re-run after every edit — `chezmoi add` is a snapshot, not a link) and commit in `~/.local/share/chezmoi`. Mike is the sole contributor there: commit straight to `main`.
-- **An edit that is not `chezmoi add`ed is not saved.** `chezmoi diff ~/.agents/skills` shows anything drifting; it should be empty when you finish a task that touched a skill. Prompt Mike to commit (or commit when he's asked you to).
+- **An edit that is not `chezmoi add`ed is not saved.** Check `chezmoi diff` for the specific skills touched by the task; their intended edits should be synced when you finish. Commit validated changes within the requested scope without separate confirmation unless Mike asks to leave them uncommitted, then report the commit. Follow `dotfiles-workflow` for isolating intended changes from unrelated staged or unstaged work.
 - New hand-written skill: create `~/.agents/skills/<name>/SKILL.md`, symlink `ln -s ../../.agents/skills/<name> ~/.claude/skills/<name>`, then `chezmoi add` both the directory and the symlink.
 
 ## Tier 2 — Third-party skills installed with Vercel's `skills` CLI (`npx skills`)
