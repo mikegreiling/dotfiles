@@ -21,6 +21,8 @@ Applies to projects: `FP`, `SPR`, `MULA`, `TBD`, `ZRO`, `WRH`, `GLOB`
 | 4 | Merged | Quality Review | "Ready for QA" | `41` |
 | 5 | Quality Review | Done | "QA BYPASS" | `211` |
 
+> **Tooling note (verified 2026-09-23):** `acli jira workitem transition --status <X>` takes the TARGET STATUS name (`"Technical Review"`, `"Merged"`, `"Quality Review"`), not the transition name — passing `"Merge Request"` / `"Merge"` / `"Ready for QA"` fails with "No allowed transitions found for given status". The reliable path is `jira-api POST /rest/api/3/issue/<KEY>/transitions` with the IDs above (`21` → `31` → `41`), checking `GET .../transitions` first.
+
 Step 2 ("Merge Request") should happen when the GitLab MR is created and ready for review.
 Step 3 ("Merge") should happen when ALL associated MRs have been merged or closed.
 
@@ -47,6 +49,7 @@ The **Acceptance Criteria** section of a ticket is the checklist QA works off of
 
 **HARD RULE — AC lands BEFORE the merge, not after.** Every QA-able ticket MUST have valid, QA-facing acceptance criteria on it *before any associated MR is merged*. The forcing mechanism: merging to `main` auto-deploys to dev, and the deploy pipeline's `dev_run_ai_tester` job fires Patrick Spracklen's AI Tester against the ticket **within minutes of the merge**. If the ticket has no AC — or only engineer-facing AC ("emits X to GA4, confirmed received") — the bot posts a "no valid Acceptance Criteria, please manually test" rejection that then sits **stale**: description edits do NOT re-trigger the bot, only Patrick can manually re-run it, and the rejection reads as the current verdict to everyone triaging the ticket. Evidence from 2026-08: GLOB-5046/5047 got AC ~30 minutes *after* the deploy → stale rejections that lingered for two weeks awaiting a re-trigger; GLOB-5127/5128 got AC *at ticket creation* → the bot's first-ever verdict was PASS, same day, zero intervention. Practice: generate the AC block with the `jira-ac-assistant` skill **when the ticket is created** (or at the latest before hitting merge) — observable, browser-verifiable criteria only, with server-side/unobservable verification explicitly fenced out-of-scope pointing at engineering evidence comments. Genuinely non-observable work takes the `nontestable` label instead (see the spike rules below) — never fake observable AC, and never merge first intending to "add AC later."
 
+- **How to load `jira-ac-assistant`: read its SKILL.md directly.** The `bstock-common` plugin is installed but intentionally **disabled** in Mike's `settings.json` (much of its guidance contradicts his preferences), so the skill does not appear in the skill list and cannot be invoked with the Skill tool. Read `~/.claude/plugins/cache/bstock-engineering/bstock-common/<latest version>/skills/jira-ac-assistant/SKILL.md` and apply it by hand. Where it conflicts with this file, this file wins. Do not report the skill as unavailable and do not re-enable the plugin.
 - **Every criterion must be verifiable.** No claims QA cannot actually check from the environment they test in. State *where* the change is deployed (dev auto-deploys from `main`; QA/staging/prod are manual) and any test-data setup needed — and verify setup instructions actually work (e.g. confirm an API accepts the field) before writing them down. It should be straightforward for a QA engineer to run through the list start to finish.
 - **PRD-derived work: AC scope = PRD scope.** Do not retroactively add things to the AC that were not part of the PRD — conveniences, refactors, or nice-to-haves made in the course of the MR do not become new QA-verifiable requirements. (This has bitten us before: tickets accreted criteria beyond the PRD and QA was left validating claims nobody had signed up for.) Mention such extras in the MR description, not the AC.
 - **Bug tickets: AC = the bug is gone.** Structure the criteria around *past behavior* (what was broken), *current behavior* (what QA should now observe), and *what changed*. Include a criterion that the originally-intended behavior adjacent to the fix still holds when the fix touches it (e.g. a filter regression fix also confirms the filter's original purpose), but do not expand into unrelated verification.
@@ -55,11 +58,12 @@ The **Acceptance Criteria** section of a ticket is the checklist QA works off of
 
 | Transition | ID | From → To |
 |-----------|-----|-----------|
-| MR Fail | — | Technical Review/Merged → In Progress |
-| Rework | `181` | Done/Quality Review → In Progress |
+| MR Fail | `121` (from Technical Review) / `131` (from Merged) | Technical Review/Merged → In Progress |
+| Rework | `181` (from Done) / `221` (from Quality Review) | Done/Quality Review → In Progress |
 | QA Block | — | Quality Review → Blocked |
 | Stop Work | `111` | In Progress → To Do |
-| Work Block | — | In Progress/To Do → Blocked |
+| Work Block | `201` (from To Do) / `141` (from In Progress) | In Progress/To Do → Blocked |
+| Backlog | `2` | To Do → Backlog |
 
 ### Reverting from Done
 
@@ -145,7 +149,7 @@ Validated against the GLOB-4588/GLOB-4674 audit trails (2026-07-23):
 The team kanban board is `https://bstock.atlassian.net/jira/software/c/projects/FP/boards/678`. Validated empirically 2026-07-20 (full-field inspection of board-resident epics):
 
 - **Epics are created in the `GLOB` project, never in `FP`** (per Mike, 2026-07-20). GLOB epics carry the **Pod** select field `customfield_11053` — Mike's pod is **"Payment and Foundations"** (option `11398`). FP issues have no Pod field at all (that's how you know an epic landed in the wrong project). Child stories/tasks/bugs live in `FP` and are parented to the GLOB epic (cross-project parenting works via the `parent` field).
-- Board-resident epics also carry **`Components: kanban`** (component ids: `11289` in GLOB, `11322` in FP) and reach the board columns at **status In Development** (id `10295`). Set these at creation via the `additionalAttributes` object of an `acli jira workitem create --from-json` payload, e.g. `"additionalAttributes": {"components": [{"name": "kanban"}], "customfield_11053": {"id": "11398"}}` — or afterwards with `jira-api PUT '/rest/api/3/issue/KEY'` (`acli workitem edit` cannot set custom fields).
+- Board-resident epics also carry **`Components: kanban`** (component ids: `11289` in GLOB, `11322` in FP) and reach the board columns at **status In Development** (id `10295`). Set these at creation via the `additionalAttributes` object of an `acli jira workitem create --from-json` payload — the same object also accepts `"parent": {"key": "GLOB-1987"}` for cross-project epic parenting at create time (verified 2026-09-30; the template's `parentIssueId` is sub-task-only), e.g. `"additionalAttributes": {"components": [{"name": "kanban"}], "customfield_11053": {"id": "11398"}}` — or afterwards with `jira-api PUT '/rest/api/3/issue/KEY'` (`acli workitem edit` cannot set custom fields).
 - **NEVER "move" an issue across projects by recreating it and re-parenting children** — the REST API has no true move; recreation loses history and leaves a zombie. Zombies are effectively **permanent**: Mike lacks issue-delete permission (verified 2026-07-20 — `acli jira workitem delete FP-2570` → "You do not have permission to delete issues in this project"), and unnecessary tombstones hurt auditability and add noise to the tracker. STOP and ask Mike to run the Jira UI Move wizard instead. (Clone-and-reparent only with his explicit permission.)
 - The board's exact filter JQL has not been read directly — `acli jira board get --id 678` doesn't expose the filter id, and the board-configuration REST endpoints are not reachable with the available credentials. Capture it from Board settings → General in the UI and update this section.
 - **Epic transition path** (workflow ids, validated on both GLOB and FP epics): Open → `211` "Ready for Sizing" → `201` "Sized" (→ T-shirt Sized) → `161` "Dev Started" (→ In Development). "In Shaping"/"Shaped" are optional intermediate stops, not required hops.
@@ -298,7 +302,7 @@ Verified 2026-06-03 (Relates + Parent-Child created successfully). Common link t
 | Cloners | `10001` | is cloned by / clones |
 
 ```bash
-acli jira workitem link create --out FP-123 --in FP-456 --type Blocks --yes
+acli jira workitem link create --out FP-123 --in FP-456 --type Blocks --yes   # NOTE: `link create` rejects --json ("unknown flag"); omit it (verified 2026-09-30)
 acli jira workitem link type --json          # list available types
 acli jira workitem link list --key FP-123    # existing links on an issue
 ```
