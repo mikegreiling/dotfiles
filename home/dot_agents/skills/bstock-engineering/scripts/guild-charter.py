@@ -13,7 +13,8 @@ Section model (validated by `lint`, relied on by everything else):
                                        YYYY-MM-DD today; also tolerates e.g.
                                        "February 21, 2027")
     <h1>Historical Meetings</h1>     — terminator (dated sections never follow it)
-  each dated section must contain >=1 <table>, followed by at most
+  each dated section must contain >=1 <table> (or be a table-less short note,
+  e.g. a cancelled meeting), followed by at most
   MAX_TRAILING_BLOCKS top-level blocks (recording link, passcode line, stray
   empty <p>) before the next heading. Anything else FAILS LOUDLY — a human/agent
   must look before any automated write proceeds.
@@ -121,7 +122,10 @@ def lint_body(body: str, label: str, require_slot: bool):
     for s in dated:
         frag = body[s["cstart"]:s["end"]]
         if "<table" not in frag:
-            errs.append(f"{label}: section {s['text']} has no table")
+            # A table-less section is allowed only as a short note (e.g. "meeting cancelled").
+            note = [b for b in top_level_blocks(frag) if re.sub(r"<[^>]+>|\s|&nbsp;", "", b)]
+            if not note or len(note) > MAX_TRAILING_BLOCKS:
+                errs.append(f"{label}: section {s['text']} has no table")
             continue
         after = frag[frag.rfind("</table>") + len("</table>"):]
         blocks = top_level_blocks(after)
