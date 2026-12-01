@@ -18,7 +18,9 @@ find_jira_ticket() {
     local transcript_path="$1"
     local current_dir="$2"
     local prompt_limit="$3"
-    local jira_pattern='(FP|BP|SP|SPR|MULA|TBD|ZRO|WRH|GLOB|BUGS)-[0-9]{1,5}'
+    # Hopper keys first (the tracker since 2026-12-01: F00- fp, GLO- glob, FEC- fe-core, BUG- bugs, DEV- devops, PAM- payments,
+    # MRM- mr-machine, HOP- hopper, FOG- forge, BCP- plugins, B00- bp, S00- sp), then the old Jira keys.
+    local jira_pattern='(DEVOPS|BUGS|GLOB|F00|GLO|FEC|BUG|DEV|PAM|MRM|HOP|FOG|BCP|B00|S00|FP|BP|SPR|SP|MULA|TBD|ZRO|WRH)-[0-9]{1,5}'
     
     # First, try to extract JIRA patterns from user prompts in transcript
     if [[ -f "$transcript_path" ]]; then

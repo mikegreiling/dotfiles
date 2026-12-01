@@ -106,7 +106,7 @@ ldcli flags update --project default --flag <key> --data '{
 # Variation IDs come from `flags get … | jq '.variations[]|{name,_id}'`.
 ```
 
-After a write, re-run the summary `jq` above and report the after-state. Put a Jira key in `comment` when one exists — it shows in the LD audit log.
+After a write, re-run the summary `jq` above and report the after-state. Put the Hopper item key (for example `F00-3860`) in `comment` when one exists — it shows in the LD audit log.
 
 ## Gotchas
 

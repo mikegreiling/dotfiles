@@ -1,4 +1,10 @@
-# Filing DEVOPS Tickets (infra & access requests)
+# Filing DevOps Requests (infra & access requests)
+
+> **Updated 2026-12-01: DevOps requests are filed in Hopper, not Jira.** The Jira `DEVOPS` project is read-only. File in the Hopper project `devops` (keys `DEV-<n>`; old tickets were imported, for example DEVOPS-5300 is DEV-4993).
+>
+> - `devops` has an **enforced template**. Call `get_project_template` with `project: "devops"` and follow it exactly, or the item is refused with `ticket_template`. Shape: one or two lines on what changes and why, `**Risk:**`, `## Steps` (numbered, each with an owner and a pasteable command or `No command:`), `## Rollback`; 4,000 characters at most; no Context or Acceptance Criteria sections. Title: `<System>: <verb> <what> (<ENV>)`.
+> - File with `kind: "task"`, an `idempotency_key`, and `created_by` as in `hopper-workflow.md`. Leave it unclaimed and without a `developer` so it lands in the DevOps queue.
+> - Everything below about **who owns it, the ticket-plus-Slack-ping pattern, and what a good request contains** still applies. The section *Mechanics* describes the Jira-era `acli` filing and is historical. The precedent keys (DEVOPS-3698, DEVOPS-4287, DEVOPS-4760) are Jira keys; find their Hopper copies with HopQL `jira = DEVOPS-4760`.
 
 How to request infrastructure and access changes from the DevOps team — GCP service accounts, cloud API enablement, BigQuery grants, IAM changes, and similar. Evidence-based as of 2026-07-28; confidence levels marked.
 
@@ -15,7 +21,7 @@ Anything touching B-Stock's Google Cloud org or third-party infra access that en
 1. **File the ticket** — the ticket is the artifact DevOps acts on and the audit trail. Daehee's own instruction (verified, #team-data 2025-08-07): "Create a ticket with DEVOPS. I'll approve the ticket."
 2. **Ping the owner on Slack with the ticket link** — observed grants in practice got unblocked through Slack conversation with the ticket as the anchor (the Campfire BigQuery grants played out in #bstock-campfire threads). A bare ticket with no ping risks sitting unnoticed; a bare Slack ask with no ticket has no artifact to execute against. Do both.
 
-## Mechanics (verified by filing DEVOPS-4760 via acli)
+## Mechanics — Jira era, historical (verified by filing DEVOPS-4760 via acli)
 
 - Project `DEVOPS`; issue type **Task** (type ids as of 2026-07-28: Epic 10000, Story 10010, Task 10006, Bug 10027, Sub-task 10007).
 - Plain `acli jira workitem create --project DEVOPS --type Task --summary "…" --description "…" --json` works; no required custom fields surfaced at create time.

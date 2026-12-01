@@ -81,7 +81,7 @@ The MR itself adds an entry to `CHANGELOG.md` under a `## {VERSION_DATE}` headin
 ```markdown
 ## {VERSION_DATE}
 ### [Breaking|Nonbreaking]
-- [TICKET-ID](https://bstock.atlassian.net/browse/TICKET-ID) Brief description of changes
+- [F00-3860](https://hopper.bstock.io/F00-3860) Brief description of changes
 ```
 
 The `{VERSION_DATE}` token is replaced by semantic-release after merge; CI rejects entries containing hard-coded version numbers.

@@ -1,6 +1,6 @@
 ---
 name: bstock-merge-requests
-description: Use this skill whenever the user wants to create or update a GitLab merge request for a B-Stock project, especially when the request involves B-Stock conventions like Jira ticket IDs, semantic MR prefixes (`MAJOR`, `MINOR`, `PATCH`, `NO-RELEASE`), merge request templates, changelog `<details open>` blocks, assignee handling, or project-specific checklist validation. Also use it when the user says things like “create an MR,” “open a merge request,” “I just pushed my branch,” or “write the MR description” in a B-Stock repo context. This skill is for B-Stock repositories and workflows, not generic GitLab merge request creation.
+description: Use this skill whenever the user wants to create or update a GitLab merge request for a B-Stock project, especially when the request involves B-Stock conventions like Hopper item keys (the tracker that replaced Jira on 2026-12-01), semantic MR prefixes (`MAJOR`, `MINOR`, `PATCH`, `NO-RELEASE`), merge request templates, changelog `<details open>` blocks, assignee handling, or project-specific checklist validation. Also use it when the user says things like “create an MR,” “open a merge request,” “I just pushed my branch,” or “write the MR description” in a B-Stock repo context. This skill is for B-Stock repositories and workflows, not generic GitLab merge request creation.
 ---
 
 Use this skill to create or update B-Stock GitLab merge requests consistently.
@@ -15,13 +15,13 @@ Use this skill for B-Stock repositories and B-Stock merge request conventions. D
 - Updating an existing B-Stock merge request's title, description, or metadata
 - Choosing and applying the correct semantic version prefix
 - Filling the project's merge request template correctly
-- Handling Jira ticket references and changelog details blocks
+- Handling Hopper item references and changelog details blocks
 - Validating checklist items conservatively based on actual evidence
 
 ## Example triggers
 
 - "Create a merge request for these changes."
-- "I've finished implementing the risky buyers grid feature on branch `mg-SPR-3998-add-risky-buyers-grid`. Can you open the MR?"
+- "I've finished implementing the risky buyers grid feature on branch `mg-F00-3998-add-risky-buyers-grid`. Can you open the MR?"
 - "I just pushed my branch and git is suggesting I create a merge request."
 - "Can you write the MR description and make sure the title follows B-Stock conventions?"
 - "Please update this B-Stock MR so the semver prefix and checklist are correct."
@@ -32,7 +32,7 @@ Before creating or updating an MR, gather:
 - current branch name
 - target branch (usually `main`)
 - project context (for example `fe-core`, `home-portal`, or another B-Stock repo)
-- Jira ticket ID(s) associated with the work
+- Hopper item key(s) associated with the work (for example `F00-3860`). B-Stock tracks work in Hopper; Jira was frozen on 2026-12-01. If the work only has an old Jira key (`FP-4164`), look up its Hopper item with HopQL `jira = FP-4164` (see `bstock-engineering/references/hopper-workflow.md`) and use that key
 - semantic version type (`MAJOR`, `MINOR`, `PATCH`, `NO-RELEASE`)
 - short summary of the work
 - related MRs, if any
@@ -62,12 +62,14 @@ Be concise. Surface uncertainty clearly. Confirm important details before conseq
 
 Format titles as:
 
-`{SEMANTIC_PREFIX}: {JIRA_ID} {Brief description}`
+`{SEMANTIC_PREFIX}: {HOPPER_KEY} {Brief description}`
 
 Examples:
-- `MINOR: SPR-3998 Add risky buyers grid to CSP`
-- `PATCH: SPR-4321 Fix cookie consent banner styling`
-- `MAJOR: SPR-4400 Remove deprecated manifest API endpoints`
+- `MINOR: F00-3998 Add risky buyers grid to CSP`
+- `PATCH: F00-4321 Fix cookie consent banner styling`
+- `MAJOR: GLO-3400 Remove deprecated manifest API endpoints`
+
+The key is written bare. GitLab links a bare key to Hopper (`https://hopper.bstock.io/browse/<KEY>`), so no URL belongs in the title. MR templates that still say "the Jira ID is included in the MR title" mean the Hopper key.
 
 Keep the title at or under 128 characters.
 
@@ -79,7 +81,7 @@ The semantic versioning prefix determines the release impact once the branch is 
 - `PATCH` should be used when there are no breaking changes.
 - `NO-RELEASE` should be used when there are no visible changes to the user in a `*-portal` project or to the package consumer in a library project like `fe-core` or `code-quality` (formerly `bstock-eslint-config`).
 
-If the user does not specify the semver prefix, infer it from the code changes, branch context, Jira context, and the user-facing impact. If you are not confident, say so clearly instead of guessing silently.
+If the user does not specify the semver prefix, infer it from the code changes, branch context, the Hopper item, and the user-facing impact. If you are not confident, say so clearly instead of guessing silently.
 
 ### Changelog details block for MAJOR and MINOR
 
@@ -93,7 +95,7 @@ Use this format:
 <details open>
 
 ### Nonbreaking
-- [JIRA-ID](https://bstock.atlassian.net/browse/JIRA-ID) Concise description of the changes
+- [F00-3860](https://hopper.bstock.io/F00-3860) Concise description of the changes
 
 </details>
 ```
@@ -243,7 +245,7 @@ Be clear about how the branch differs from the target branch. Prefer concise, hi
 Use this mode when `glab` is unavailable or unauthenticated, or when the user only wants help preparing the MR.
 
 1. Gather the required context.
-2. Infer or confirm the Jira ticket and semver prefix.
+2. Infer or confirm the Hopper item and semver prefix.
 3. Draft the MR title.
 4. Retrieve or approximate the appropriate template structure if possible.
 5. Draft the MR description and changelog details block when needed.
@@ -269,7 +271,7 @@ Use this mode when the user wants the MR created or updated in GitLab and `glab`
 ## Error handling and fallbacks
 
 - **401/403 errors** → Tell the user GitLab authentication may be missing or expired and prompt them to run `glab auth status`, then re-authenticate with `glab auth login --hostname gitlab.bstock.io` if needed.
-- **Missing Jira ticket** → Try to infer it from the branch name, commits, or context. If still unclear, ask the user. Only proceed without a Jira ID if the user explicitly confirms that is acceptable.
+- **Missing Hopper item** → Try to infer it from the branch name, commits, or context. If still unclear, ask the user, or offer to file one (see `bstock-engineering/references/hopper-workflow.md`). Only proceed without a key if the user explicitly confirms that is acceptable.
 - **Missing semver prefix** → Infer it if possible and say when confidence is low.
 - **Template retrieval failure** → Use the fallback structure and say that a repository template could not be loaded.
 - **Unknown creator user ID** → Create the MR first, then retrieve it and assign the creator as the assignee.
@@ -279,7 +281,7 @@ Use this mode when the user wants the MR created or updated in GitLab and `glab`
 
 Before finalizing, make sure you have:
 - chosen a semver prefix that matches the change scope
-- included the Jira ticket in the title and description when appropriate
+- included the Hopper key in the title, and made the first link in the description the item (`[F00-3860](https://hopper.bstock.io/F00-3860)`)
 - confirmed the branch is pushed before live creation
 - used the correct template or fallback structure
 - included the changelog `<details open>` block for `MAJOR` and `MINOR` MRs
@@ -288,7 +290,7 @@ Before finalizing, make sure you have:
 
 ## Integration points
 
-- **Jira** → Link relevant tickets in the MR title and body. Updating Jira workflow state, such as moving to Technical Review, can be a useful follow-up when appropriate, but it is optional unless the user asks for it.
+- **Hopper** → Put the item's key in the MR title and make the first link in the body the item. When the MR is ready for review, move the item to `in_review` with `review_bug` and its `mr_iid` if Mike holds the claim (see *Lifecycle* in `bstock-engineering/references/hopper-workflow.md`). Do not write to Jira; it is read-only.
 - **CI/CD** → Call out special build, deployment, migration, or rollout considerations when relevant.
 
 Apply B-Stock conventions carefully, but stay practical: if live GitLab actions are unavailable, still help the user produce a strong MR draft instead of stopping cold.

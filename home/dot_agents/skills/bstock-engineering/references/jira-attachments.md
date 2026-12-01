@@ -1,4 +1,6 @@
-# Jira Attachments & Media Embeds
+# Jira Attachments & Media Embeds (DEPRECATED — historical reference only)
+
+> **Jira is deprecated and effectively read-only since 2026-12-01** (see the banner in `jira-workflow.md`). Do not upload to or edit Jira. This file is kept for *downloading* attachments from old tickets (the Jira import into Hopper did not carry attachments over; the download recipe is in `jira-workflow.md`, *JQL gotchas*) and as a record of how the mechanism worked. For attaching files to Hopper items see `hopper-workflow.md`.
 
 How to upload files to Jira issues and surface them in rich-text bodies (comments, threaded replies, descriptions). All findings verified empirically on FP-77, 2026-07-24.
 

@@ -1,12 +1,14 @@
 ---
 name: bstock-engineering
-description: This skill should be used when working on any B-Stock engineering task, including "create a merge request", "create MR", "push a branch", "create a branch", "check pipeline status", "monitor a release", "package release", "update changelog", "create a Jira ticket", "transition a ticket", "move ticket to done", "mark ticket as complete", "create a story", "assign a ticket", "look up swagger", "API docs", "api-client", "microservice API", "B-Stock workflow", or any task involving GitLab, Jira, or B-Stock projects. Always load this skill when working in the bstock-projects directory.
+description: This skill should be used when working on any B-Stock engineering task, including "create a merge request", "create MR", "push a branch", "create a branch", "check pipeline status", "monitor a release", "package release", "update changelog", "create a ticket", "file a ticket", "file a bug", "create an epic", "create a story", "create and claim a ticket", "claim a ticket", "assign a ticket", "transition a ticket", "move ticket to done", "mark ticket as complete", "what's in Hopper", "look up swagger", "API docs", "api-client", "microservice API", "B-Stock workflow", or any task involving GitLab, Hopper (B-Stock's work tracker, which replaced Jira on 2026-12-01), old Jira tickets, or B-Stock projects. Always load this skill when working in the bstock-projects directory.
 version: 0.1.0
 ---
 
 # B-Stock Engineering
 
-This skill provides comprehensive guidance for B-Stock engineering workflows including GitLab operations, Jira ticket management, microservice API documentation, and release pipeline processes.
+This skill provides comprehensive guidance for B-Stock engineering workflows including GitLab operations, work tracking in Hopper, microservice API documentation, and release pipeline processes.
+
+**Tracker status: Hopper is the tracker. Jira is deprecated** (mandated company-wide 2026-12-01; Jira is effectively read-only). Every Jira section in this skill is kept as a historical reference and is labelled as such. See *Work Tracking* below.
 
 ## B-Stock Ecosystem Overview
 
@@ -55,7 +57,21 @@ Full service project ID mapping (19 services) → see `references/project-ids.md
 - **Atlassian cloud ID**: `8fd1c100-2018-43ac-bdc1-ca69369799c3`
 - **Atlassian instance**: `https://bstock.atlassian.net`
 
-### Jira
+### Hopper
+
+| What | Value |
+|------|-------|
+| Site | `https://hopper.bstock.io` (an item's page is `https://hopper.bstock.io/<KEY>`) |
+| Access | `mcporter call hopper.<tool> --args '<json>' --output json --no-oauth` |
+| Mike as `developer` / `me` | `mike.greiling@bstock.com` |
+| Audit name for `created_by` / `actor` | `mike.greiling@bstock.com:claude` |
+| Pod | `pod_key: "foundations"` |
+| Default project for Mike's work | `fp` (keys `F00-<n>`; this is the old Jira `FP`) |
+| Tech-debt catch-all epic | `GLO-596` "Optimization Cabal Work" (the old Jira `GLOB-1987`); children set `parent_ref: "GLO-596"` |
+
+Project choice, key codes for every project, and the Jira-to-Hopper map → `references/hopper-workflow.md`.
+
+### Jira (deprecated — historical reference; do not write to Jira)
 
 | Project | Key | ID | Board |
 |---------|-----|----|-------|
@@ -64,15 +80,16 @@ Full service project ID mapping (19 services) → see `references/project-ids.md
 
 **Jira custom fields**: Story Points: `customfield_10049` · Sprint: `customfield_10018` · Epic Link: `customfield_10013`
 
-## Important Cross-Workflow Rules
+## Work Tracking: Hopper (Jira is deprecated)
 
-- B-Stock uses **Jira** (not GitLab Issues) for ticket tracking. Never use `glab` for issue/ticket/story operations.
-- **Epics are created in the `GLOB` project, never in `FP`.** GLOB epics carry the Pod field (Mike's pod: "Payment and Foundations"); FP issues have no Pod field. Child stories/tasks/bugs live in `FP`, parented to the GLOB epic. See `references/jira-workflow.md`.
-- **NEVER move a Jira issue between projects by cloning/recreating it and re-parenting children.** The REST API cannot perform a true cross-project move; recreating loses history and leaves a zombie ticket. Compounding this: Mike **does not have delete permission** on these projects (verified 2026-07-20 — `acli jira workitem delete` returns "You do not have permission to delete issues in this project"), so a mistaken recreation cannot be cleaned up and becomes a **permanent tombstone**, which hurts auditability and adds noise. If an issue is in the wrong project, STOP and ask Mike to run the Jira UI Move wizard — only clone-and-reparent with his explicit permission.
+- **B-Stock tracks work in Hopper.** "Ticket", "issue", "story", "task", "bug", "epic" and "item" all mean a Hopper item unless Mike names Jira. Never use GitLab Issues, and never use `glab` for ticket operations.
+- **Load `references/hopper-workflow.md` before any tracker action**: filing, claiming, moving, searching, linking, or choosing a project. A request like "create and claim a ticket in the fp project for X" is fully covered there; do it in Hopper without asking which tracker.
+- **Jira is read-only history.** Do not create, edit, transition or comment on Jira tickets. A Jira key in conversation (`FP-123`, `GLOB-1987`, `BUGS-456`) refers to an old ticket: find its Hopper copy with the `jira = <KEY>` lookup in `references/hopper-workflow.md` and work on that. `references/jira-workflow.md` and `references/jira-attachments.md` describe how things used to work and hold the cached Jira IDs; they are not instructions.
+- **Keys look alike but are different systems.** Hopper keys are a three-character code plus a number (`F00-3811`, `GLO-596`, `FEC-7`, `BUG-3320`, `DEV-5013`). Jira keys were the project key plus a number (`FP-4164`, `GLOB-1987`, `BUGS-6700`, `DEVOPS-4760`). `F00-` is Hopper and `FP-` is Jira. Never convert one into the other by editing the prefix; look it up.
+- **File, claim and move Hopper items only on Mike's instruction.** A plain "create a ticket for X" for his own work in `fp` is filed directly and then shown to him; epics, items in another team's project, and items that name other people get a draft review first (see *Filing an item* in `references/hopper-workflow.md`).
 - Every feature branch pushed to GitLab should have a corresponding MR.
-- Every MR should be associated with at least one Jira ticket.
-- **Every QA-able ticket MUST have valid, QA-facing acceptance criteria BEFORE its MR is merged.** Merging auto-deploys to dev, which auto-fires the AI Tester against the ticket within minutes — a ticket without QA-ready AC collects a stale "cannot test" rejection that only a manual re-trigger clears. Generate AC with the `jira-ac-assistant` skill at ticket creation; non-observable work gets the `nontestable` label instead. See *Acceptance Criteria — the QA contract* in `references/jira-workflow.md`.
-- Use `"ticket"`, `"issue"`, and `"story"` interchangeably — they all mean Jira tickets.
+- Every MR should be associated with at least one Hopper item.
+- **Every QA-able item MUST have valid, QA-facing acceptance criteria BEFORE its MR is merged.** Merging auto-deploys to dev, and automated testing reads the item's `## Acceptance Criteria` section soon after. See *QA* in `references/hopper-workflow.md`.
 - Always load the `bstock-merge-requests` skill before creating MRs with `glab mr create`.
 
 ## Verify Latest `origin/main` Before Planning or Exploration
@@ -89,7 +106,7 @@ For **each** project you inspect, check the current branch and working-tree stat
 
 ## Current Assignments
 
-To get Mike's current assignments, read `~/.claude/caches/bstock-assignments-cache.md`. This file is managed by the `/list-assignments` command, which can refresh it with current data. The team uses a kanban board of epics (no sprints).
+To get Mike's current assignments, read `~/.claude/caches/bstock-assignments-cache.md`. This file is managed by the `/list-assignments` command, which refreshes it from Hopper. For a quick live answer, run `find_bugs` with `scope: "all"`, `view: "mine"` and `me` set to Mike's email (see `references/hopper-workflow.md`).
 
 ## Slack
 
@@ -110,23 +127,26 @@ Load the appropriate reference file when performing these tasks:
 | Task | Reference File |
 |------|---------------|
 | GitLab MR creation, branch naming, pipeline ops | `references/gitlab-workflow.md` |
-| Jira ticket creation, title/prefix conventions, spikes, status transitions, QA workflow, epic sizing & story-point estimation | `references/jira-workflow.md` |
+| **Work tracking (Hopper):** filing tasks, bugs and epics, choosing a project, claiming, lifecycle moves, searching (HopQL), MR linking, QA, the Jira-to-Hopper map | `references/hopper-workflow.md` |
+| *Deprecated, historical:* how Jira tickets, transitions, QA, epic sizing and story points worked; cached Jira IDs; reading old tickets | `references/jira-workflow.md` |
 | Package versioning, release pipeline, changelog | `references/release-pipeline.md` |
 | Swagger docs, microservice API lookup | `references/api-docs.md` |
 | All stable project IDs and cached values | `references/project-ids.md` |
 | GitLab MR required-approver lookup, SME/code-owner routing | `references/mr-approval-rules.md` |
 | Waiting for / polling CI pipelines & jobs (background task) | `references/pipeline-polling.md` |
-| Filing DEVOPS tickets (GCP/IAM/access requests) + owner ping pattern | `references/devops-tickets.md` |
+| Filing DevOps requests (GCP/IAM/access) + owner ping pattern | `references/devops-tickets.md` |
 | Slack channels, review requests, reaction emojis | `references/slack-workflow.md` |
 | People, pods, gatekeepers, meetings, cross-system IDs | `references/people-org.md` |
 | FE Guild meeting: agenda reminder, post-meeting Confluence notes processing | `references/fe-guild-meeting.md` |
-| Jira attachment upload, media embeds in comments/replies/descriptions, safe body editing | `references/jira-attachments.md` |
+| *Deprecated, historical:* Jira attachment upload and media embeds (still useful for downloading attachments from old tickets) | `references/jira-attachments.md` |
 
-## Tool Preferences (GitLab & Atlassian)
+## Tool Preferences (GitLab, Hopper & Atlassian)
 
 Prefer purpose-built CLIs — `glab`, `gh`, `acli` — over hand-rolled HTTP. Raw `curl` against an API endpoint is a **last resort**, only when no CLI or bundled script covers the operation.
 
 - **GitLab**: `glab` (authenticated to `gitlab.bstock.io`) is the tool for all GitLab work — reads, routine ops, CI polling (see `references/pipeline-polling.md`), and MR creation. Use it freely; it keeps responses out of the context window. Anything the subcommands don't cover directly is reachable via `GITLAB_HOST=gitlab.bstock.io glab api <endpoint>`.
+- **Hopper**: the `mcporter` server named `hopper` (`mcporter call hopper.<tool> --args '<json>' --output json --no-oauth`), never the in-session Hopper MCP connector or plugin tools, and never `curl`. Details and the auth-failure procedure are in `references/hopper-workflow.md`.
+- **The Jira bullets below are for READING old tickets only** (Jira is deprecated; see *Work Tracking*). Confluence is still live and unaffected.
 - **Jira**: `acli` is **the** tool — searches (`acli jira workitem search --jql … --json`), issue reads (`workitem view KEY --fields … --json`), create/edit, comments, links, transitions, assignment, and bulk operations over a JQL/filter set. Always pass `--json`; the default table output is unparseable, and the short flags are inconsistent (on `search`, `-j` means `--jql`). Liveness probe: `acli jira auth status`.
 - **Jira gaps → `scripts/jira-api`** (on PATH as `jira-api`; `jira-api METHOD PATH`, JSON body on stdin). Use it for what acli can't do: JQL searches needing fields outside acli's 10-field allowlist (`POST /rest/api/3/search/jql`), **any custom-field edit** (story points/sprint/epic link — `acli workitem edit` cannot set them), transition listing, user lookup, createmeta, remote links, worklogs. It reuses acli's OAuth token from the keychain.
 - **Confluence**: `acli confluence page view --id N --body-format storage --json` reads a page. Everything else (CQL search, space/page listing, create/update, comments) goes through `scripts/confluence-api` (on PATH as `confluence-api`), which needs a **personal Atlassian API token** — acli's OAuth scopes are rejected by the Confluence API. Setup: mint at <https://id.atlassian.com/manage-profile/security/api-tokens>, then `security add-generic-password -s atlassian-api-token -a mike.greiling@bstock.com -w '<token>'`.
@@ -136,7 +156,7 @@ Prefer purpose-built CLIs — `glab`, `gh`, `acli` — over hand-rolled HTTP. Ra
 - **LaunchDarkly**: `ldcli` (official CLI, Homebrew) covers flag reads, per-environment status, toggles, and semantic-patch updates; load the `launchdarkly-cli` skill for B-Stock's project/environment keys, `jq` recipes, the audit-log helper, and the prod-flip approval rules.
 - If a `glab` call returns 401/403, run `GITLAB_HOST=gitlab.bstock.io glab auth status`; re-authenticate with `glab auth login --hostname gitlab.bstock.io` if needed.
 
-## Jira API Response Optimization
+## Jira API Response Optimization (deprecated tracker — applies to reads of old tickets)
 
 Always limit the fields you request — an unbounded issue read can exceed 40,000 tokens:
 
@@ -177,7 +197,7 @@ When editing an AGENTS.md (commit 2, or any later edit):
 - **Accuracy beats brevity.** Leanness is desirable but never a target that justifies deleting repo-specific tribal knowledge (enforced architecture patterns, contract surfaces, i18n message-ID systems, dual-router schemes, sandbox/guardrail rules that name repo specifics). Generic content that any frontier model already knows — tech-stack inventories, script listings restating package.json, accessibility/performance boilerplate, standard-pattern code samples — is fair game to prune, with a ledger entry. **Directory maps need a finer test**: an annotation-free tree that restates file names ("`hooks/` — custom React hooks") is prunable, but an annotated signpost map — where new code goes, colocation preferences, which dirs are generated, which feature owns what — is judgment an agent can't `ls` its way to, and stays (verify each entry against the tree first).
 - **Pointers over caches**: prefer "Node version comes from `.nvmrc`" over embedding the value; restate a value only when it's load-bearing for orientation. Anything restated is a cache the file's maintenance note makes agents responsible for invalidating.
 - **Preserve structure**: edit in place, keep headings/ordering, don't rewrite from scratch — the diff should be reviewable.
-- **Don't duplicate skills**: MR/Jira/release/pipeline ceremony lives in this skill, `bstock-merge-requests`, and the `bstock-common` plugin skills that engineers pre-install. Repo memory files hold repo facts, not workflow instructions.
+- **Don't duplicate skills**: MR/tracker/release/pipeline ceremony lives in this skill, `bstock-merge-requests`, and the `bstock-common` plugin skills that engineers pre-install. Repo memory files hold repo facts, not workflow instructions.
 - If the repo's README references CLAUDE.md sections, update it to point at AGENTS.md.
 - Every AGENTS.md **ends with this exact section** (add it if missing):
 
@@ -195,7 +215,8 @@ This is a living document — every claim in it should match the repo as it exis
 For detailed workflow guidance, load:
 
 - **`references/gitlab-workflow.md`** — glab configuration, MR conventions, branch naming, commit formatting
-- **`references/jira-workflow.md`** — Jira ticket transitions, QA workflow logic, ticket creation guidelines, title/prefix policy, spike-ticket conventions, epic sizing & story-point estimation policy, API limitations
+- **`references/hopper-workflow.md`** — Hopper, the work tracker: access through `mcporter`, where to file what, the Jira-to-Hopper map of projects, keys and terms, filing tasks/bugs/epics, claiming, lifecycle, HopQL search, MR conventions, QA, Forge
+- **`references/jira-workflow.md`** — DEPRECATED, historical reference: Jira-era transitions, QA workflow logic, ticket creation guidelines, title/prefix policy, spike conventions, epic sizing & story-point policy, API limitations
 - **`references/release-pipeline.md`** — Package version management, automated release pipeline, changelog requirements
 - **`references/api-docs.md`** — Swagger documentation retrieval, service-to-project-ID mapping
 - **`references/project-ids.md`** — Complete stable ID cache: all GitLab project IDs, Atlassian IDs, Jira field IDs
@@ -203,4 +224,4 @@ For detailed workflow guidance, load:
 - **`references/slack-workflow.md`** — Slack channels, review-request workflow, reaction-emoji conventions, status/PTO conventions, posting-as-Mike ground rules
 - **`references/people-org.md`** — who's who: org structure, pods/EMs/PMs, cross-system identity map, per-person dossiers, service gatekeepers, recurring meetings, access-request + IT-support processes (living document — amend freely)
 - **`references/fe-guild-meeting.md`** — FE Guild meeting automation: pre-meeting agenda reminder to #fe-guild, post-meeting Confluence notes processing (agenda table, recording link, fresh Next Meeting slot)
-- **`references/jira-attachments.md`** — Upload attachments (`scripts/jira-attach`), embed media in comments/threaded replies/descriptions, ADF-laundering append recipe, acli keychain-token reuse, safe body-editing rules
+- **`references/jira-attachments.md`** — DEPRECATED, historical reference: Upload attachments (`scripts/jira-attach`), embed media in comments/threaded replies/descriptions, ADF-laundering append recipe, acli keychain-token reuse, safe body-editing rules

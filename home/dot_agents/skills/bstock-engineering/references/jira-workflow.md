@@ -1,4 +1,11 @@
-# Jira Workflow Reference
+# Jira Workflow Reference (DEPRECATED — historical reference only)
+
+> **Jira is deprecated. Hopper replaced it company-wide on 2026-12-01, and Jira is effectively read-only.** Work tracking now follows `hopper-workflow.md`. Nothing in this file is an instruction to act any more.
+>
+> - **Do not** create, edit, transition, comment on, link, or attach to a Jira ticket. If Mike explicitly asks for a Jira write in his own words, try it once and report the result; do not work around a refusal.
+> - **Do** use this file to read old tickets (`acli` and `jira-api` reads still work), to understand how something *used to* work when Mike compares the two systems, and to look up cached Jira IDs.
+> - Every "must", "always", "never" and "default" below describes the Jira-era process as it stood on 2026-11-30. It is written in the present tense because it was live guidance; read it as past tense. Where a rule still applies in Hopper (acceptance criteria before merge, scope-not-implementation, title tags, spike conventions), `hopper-workflow.md` restates it. If it is not restated there, do not carry it over without asking.
+> - Jira keys (`FP-123`, `GLOB-1987`) are not Hopper keys. To find the Hopper item for a Jira ticket, see *Old to new* in `hopper-workflow.md`.
 
 ## Important Terminology
 

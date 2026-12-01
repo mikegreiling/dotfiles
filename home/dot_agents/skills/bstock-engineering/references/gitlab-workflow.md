@@ -29,12 +29,12 @@ For long waits, use the background poller in `references/pipeline-polling.md` ra
 
 ## MR Creation — Load the Skill First
 
-**Always load the `bstock-merge-requests` skill before running `glab mr create`.** The skill provides B-Stock-specific guidance on title formatting, Jira integration, template retrieval, checklist validation, and assignee configuration.
+**Always load the `bstock-merge-requests` skill before running `glab mr create`.** The skill provides B-Stock-specific guidance on title formatting, Hopper item references, template retrieval, checklist validation, and assignee configuration.
 
 ## MR Title Format
 
 ```
-{SEMANTIC_PREFIX}: {JIRA_TICKET_ID} {Brief description}
+{SEMANTIC_PREFIX}: {HOPPER_KEY} {Brief description}
 ```
 
 Semantic prefixes:
@@ -45,14 +45,14 @@ Semantic prefixes:
 
 Rules:
 - MR title MUST NOT exceed 128 characters
-- Jira ticket ID is required — ask for clarification or offer to create a ticket if unknown
+- A Hopper item key is required (bare, for example `F00-3860`; GitLab links it to Hopper) — ask for clarification or offer to file an item if unknown. Jira keys are no longer used for new MRs; look up the Hopper item for an old Jira key with HopQL `jira = <KEY>` (see `hopper-workflow.md`)
 - `MAJOR` and `MINOR` MRs require a `CHANGELOG.md` entry or CI will fail
 
 Examples:
 ```
-MINOR: FP-79 Add risky buyers grid to CSP
-PATCH: FP-123 Fix cookie consent banner styling
-NO-RELEASE: FP-456 Update TypeScript strict mode config
+MINOR: F00-79 Add risky buyers grid to CSP
+PATCH: F00-123 Fix cookie consent banner styling
+NO-RELEASE: F00-456 Update TypeScript strict mode config
 ```
 
 ## MR Default Configuration
@@ -73,16 +73,18 @@ Always assign MRs to the creator via `--assignee mike.greiling`. There is no use
 
 ## Branch Naming Convention
 
-Format: `mg-JIRA_TICKET-kebab-case-description`
+Format: `mg-HOPPER_KEY-kebab-case-description`
 
 - `mg` = Mike's initials (always prefix)
-- `JIRA_TICKET` = Associated Jira ticket ID (omit for ad-hoc work)
+- `HOPPER_KEY` = Associated Hopper item key (omit for ad-hoc work)
 - Description = Short, succinct, kebab-case
 - **Maximum 42 characters total**
 
 Examples:
-- `mg-FP-670-move-husky-to-eslint-config`
-- `mg-FP-631-audit-order-query-augments`
+- `mg-F00-670-move-husky-to-eslint-config`
+- `mg-F00-631-audit-order-query-augments`
+
+(Branches from before 2026-12 carry Jira keys, `mg-FP-670-…`. Leave existing branches as they are.)
 
 This convention overrides any repo-level branch prefix rules (e.g., `feature/<ticket>` directives in repo CLAUDE.md files).
 
@@ -113,18 +115,18 @@ The `ai-code-reviewer` bot reviews an MR only on the **draft→ready transition*
 Before running parallel Task tool operations that use GitLab or Atlassian:
 
 1. Verify GitLab: `GITLAB_HOST=gitlab.bstock.io glab auth status`
-2. Verify Atlassian: `acli jira auth status` (exit 0 + "✓ Authenticated")
-3. If GitLab is unauthenticated: re-authenticate with `glab auth login --hostname gitlab.bstock.io`. If Atlassian is unauthenticated: `acli auth login` opens a browser flow — prompt Mike rather than scripting it.
+2. Verify Hopper: `mcporter call hopper.list_views --args '{"project":"fp"}' --output json --no-oauth` returns views, not an auth error. (Atlassian, only if the task reads old Jira tickets or Confluence: `acli jira auth status`.)
+3. If GitLab is unauthenticated: re-authenticate with `glab auth login --hostname gitlab.bstock.io`. If Hopper reports an auth problem: ask Mike to run `mcporter auth hopper`. If Atlassian is unauthenticated: `acli auth login` opens a browser flow — prompt Mike rather than scripting it.
 
-## Jira/GitLab Integration
+## Hopper/GitLab Integration
 
 Every pushed branch should have:
 1. A corresponding GitLab MR
-2. At least one associated Jira ticket in the MR title
+2. At least one associated Hopper item, with its key in the MR title and its link first in the description
 
-When creating an MR, suggest the Jira ticket based on the current sprint. If no ticket matches, offer to create one in Foundations Pod (FP project). Ask for verification before creating a new ticket.
+When creating an MR, suggest the Hopper item from Mike's open work (`find_bugs` with `view: "mine"`). If none matches, offer to file one in the `fp` project. Ask for verification before filing.
 
-When a MR is ready for code review, transition the associated Jira ticket to "Technical Review" (transition id: 21 "Merge Request").
+When an MR is ready for code review, move the item to `in_review` with `review_bug` and the MR's `mr_iid`; after a verified merge, `merge_bug`; once dev carries it, `resolve_bug`. Details and limits are in `hopper-workflow.md`, *Lifecycle*. (Jira era, for reference: this was the "Technical Review" transition, id 21.)
 
 
 ## MR review drafts (staged batch comments) via API
