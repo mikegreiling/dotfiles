@@ -67,7 +67,7 @@ mcporter call hopper.<tool> --args '<json>' --output json --no-oauth
 | Story points | `points`, set with `edit_bug` after filing | **Not expected and not set** (Alvaro, 2026-12-01). Do not estimate or set points unless Mike explicitly asks. How points used to be estimated is recorded in `jira-workflow.md` in case this changes. |
 | T-shirt size, priority (epics) | `size`, `priority` (`p0`–`p2`) on epics | Same: leave unset unless asked. |
 | Acceptance Criteria | A `## Acceptance Criteria` section, last in the description | |
-| `nontestable` label + "QA BYPASS" | No announced equivalent | See *QA*. |
+| `nontestable` label + "QA BYPASS" | The `nontestable` label, then `verify_bug` green from `deployed` | See *QA*. |
 | Statuses | See *Lifecycle* | |
 | JQL | HopQL | See *Searching*. |
 | Watchers | Automatic: Mike watches anything he files, claims, owns, comments on or is mentioned on | Watchers get a Slack DM when the item moves or gets a comment. |
@@ -129,7 +129,7 @@ mcporter call hopper.find_bugs --args '{"scope":"all","hopql":"jira = FP-4164"}'
 | "Epics go in GLOB, never FP" | Epics go in `glob` with `pod_key: "foundations"` (Alvaro, 2026-12-01). |
 | "Always Story, never Task" | Always `kind: "task"` (there is nothing else). |
 | `[DO NOT USE - moved to FP-xxxx]` rename for relocated tickets | `supersede_bug` (same project) or `triage_bug` reject with `duplicate_of`. |
-| `nontestable` + QA BYPASS for spikes and dev-only work | Unsettled; see *QA*. |
+| `nontestable` + QA BYPASS for spikes and dev-only work | Label `nontestable`; once deployed, `verify_bug` green closes it. See *QA*. |
 | MR title `PATCH: FP-123 …`, branch `mg-FP-123-…` | `PATCH: F00-123 …`, branch `mg-F00-123-…`; see *Merge requests*. |
 
 ## Glossary: project, pod, group
@@ -259,7 +259,7 @@ GitLab's ticket links point at Hopper since 2026-11-29: a bare key in an MR titl
 - The AI Tester takes items that reach `deployed` in repos it covers, holds them with `blocked_by: ai-tester`, and when it cannot finish adds the label `needs-manual-qa` and waits for a person. If Mike has checked the item on dev himself, the stated practice is: add a note saying what was checked, unblock it, and remove `needs-manual-qa`. Whether it picks up an item a person moved to `deployed` by hand in Mike's repos is unverified; look at the item after the dev deploy instead of assuming.
 - `qa_owner` (up to three) names the QA engineers testing an item. QA set it; do not set it for them unless Mike asks.
 - Labels: `manual-qa` asks for a person's walk-through; `test-<tag>` (a test group, lower case) and `test-skip` (needs no automated tests) drive release test selection. `test-skip` is **not** a QA bypass.
-- **There is no announced replacement for the `nontestable` label or the "QA BYPASS" transition.** For spikes and developer-only work (docs, build tooling, CI config), say so in the acceptance criteria section ("Not testable by QA: developer-facing only; verified by …"), add `test-skip`, and ask Mike how to close it.
+- **Non-testable work (spikes, docs, build tooling, CI config): add the label `nontestable`** (Anthony, `#team-forge`, 2026-12-01). The AI Tester and DART skip items that carry it, and once the work has shipped the item can go straight from `deployed` to `closed` with `verify_bug` green. Say why in the acceptance criteria section ("Not testable by QA: developer-facing only; verified by …"). As in Jira, confirm with Mike before closing an item this way. HOP-677 will document this in Hopper and make every QA lane honor the label.
 - To help write QA-facing criteria, the `jira-ac-assistant` skill's guidance still applies to the wording. It is in the disabled `bstock-common` plugin; read `~/.claude/plugins/cache/bstock-engineering/bstock-common/<latest version>/skills/jira-ac-assistant/SKILL.md` directly and ignore its Jira mechanics.
 
 ## Forge
@@ -271,7 +271,7 @@ Everything in this file works without Forge, and working an item by hand is allo
 ## Gaps and traps (as of 2026-12-01)
 
 - No single call files and claims, or files straight into `actionable`. Three calls.
-- No "close as already done" for an item whose work shipped before anyone tracked it in Hopper.
+- No "close as already done" for an item whose work shipped before anyone tracked it in Hopper. HOP-678 adds a one-step "close as shipped" that needs the MR and counts as done in the epic's progress; until it ships, hold such items instead of rejecting them.
 - To list an epic's children across projects use HopQL `epic = <KEY>`. `parent_ref` is not a HopQL field (although the tool description says it is), and the separate `parent_ref` filter only finds children in the one `project` you pass.
 - HopQL cannot ask "was not imported" (`jira IS EMPTY` is refused); use `source != jira`. It has no history operators (no "status changed after"); `list_events` reads an item's history.
 - `find_bugs` has no field list: it is the short projection or every column.
@@ -283,5 +283,5 @@ Everything in this file works without Forge, and working an item by hand is allo
 
 - Answered by Alvaro, 2026-12-01: hand-filed work goes in `mr-machine`, epics in `glob`, `GLO-596` is still the tech-debt home, points are not expected.
 - Whether `fp` (and `fe-core`, `payments`) should be assigned to the Foundations pod so they appear in everyone's "Foundations POD" group.
-- The QA-bypass path for non-testable work, and who moves a hand-worked item from `deployed` to `closed`.
-- Whether the Jira attachments will ever be brought over (the decision on 2026-10-24 left them to a later data export that has no owner).
+- Who moves a hand-worked, testable item from `deployed` to `closed`.
+- Jira attachments and inline images: Anthony took this on as HOP-679 (2026-12-01). Until it ships, the originals are only in Jira.
