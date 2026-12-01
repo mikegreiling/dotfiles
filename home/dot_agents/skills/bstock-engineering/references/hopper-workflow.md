@@ -86,7 +86,7 @@ A Hopper key is the project's three-character code plus a number. A project name
 | `BP` / `SP` | `bp` / `sp` | `B00-` / `S00-` | Buyer and Seller pods. Not Mike's; file there only when he says so. |
 | `QA`, `CR` | `qa`, `cr` | `Q00-`, `C01-` | QA's and change-request projects. Not Mike's. |
 | `DAT` requests | `data-analytics` | `DAN-` | Requests to the data team, through `https://hopper.bstock.io/?project=data-analytics&file=task`. |
-| `SPR`, `MULA`, `TBD`, `ZRO`, `WRH` (old team projects) | not imported | n/a | Old keys such as `SPR-4008` exist only in Jira. |
+| `SPR`, `MULA`, `TBD`, `ZRO`, `WRH` (old team projects) | not imported | n/a | Old keys such as `SPR-4008` exist only in Jira. All were closed. Example: 204 of GLOB-1987's 572 Jira children were in these projects, so `GLO-596` shows 368. |
 | `IT`, `PS` (Jira service desks) | none | n/a | **Still in Jira**, not frozen. The stated goal is to move them in Q1 2027. |
 
 Hopper-only projects that matter to Mike:
@@ -172,6 +172,7 @@ A new item starts in `proposed`. If Mike asked for it to be claimed, continue wi
 - The claim is first-come-first-served and never expires. A claim on an item that is not `actionable` or is already held is refused and the result names the status or the holder. If someone else holds it, stop and tell Mike. Do not take over another holder's item.
 - To give an item back: `unclaim_bug` (keeps the branch and MR on record). `release_bug` also clears them and is meant for agent recovery.
 - An epic is never claimed. Its children are.
+- **Reading `claimed_by`.** It is one free-text string, by convention `<operator>:<agent>[:<session>]`: who is responsible, what did the work, and an optional trace id. `human:<email>` is a person clicking in the web page; `<person>:manual` is a connector call that named no agent; `forge:build:<person>` is a Forge build run for that person; `<person>:gogo:…` is a gogo fixer. Through `mcporter` the operator part is bound to Mike's sign-in whatever is sent, and the agent part is ours to send, which is why the actor is always `mike.greiling@bstock.com:claude`. The server may store a normalized form, so never compare the returned `claimed_by` to the string that was sent; search with HopQL `claimed_by = mike.greiling`.
 - What could pick up an unclaimed `actionable` item: `gogo-fixer` (bugs in repos that have a `gogo.config`) and Forge (only when a person runs it on the item, or on an epic whose `automation` is on). Leave an epic's `automation` unset unless Mike asks for Forge.
 
 ## Lifecycle
@@ -263,7 +264,7 @@ Everything in this file works without Forge, and working an item by hand is allo
 
 - Where Foundations epics belong: `fp`, `glob` or `mr-machine`. Nothing is written; pod-mates mostly work in `mr-machine` through Forge. Mike's working default is `fp`.
 - Whether `fe-core` (`FEC-`) or `fp` is the home for fe-core-only work.
-- Whether `GLO-596` stays the tech-debt catch-all now that the Optimization Cabal's board is gone (its `pod_key` reads `buyer`; Buyer pod opened its own `GLO-3353` "2026Q4 Tech debt").
+- Whether `GLO-596` stays the tech-debt catch-all now that the Optimization Cabal meeting has been discontinued (its `pod_key` reads `buyer`; Buyer pod opened its own `GLO-3353` "2026Q4 Tech debt").
 - The QA-bypass path for non-testable work, and who moves a hand-worked item from `deployed` to `closed`.
 - Whether story points are expected on hand-filed tasks.
 - Whether the Jira attachments will ever be brought over (the decision on 2026-10-24 left them to a later data export that has no owner).
