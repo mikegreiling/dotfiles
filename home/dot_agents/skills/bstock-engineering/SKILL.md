@@ -66,7 +66,9 @@ Full service project ID mapping (19 services) → see `references/project-ids.md
 | Mike as `developer` / `me` | `mike.greiling@bstock.com` |
 | Audit name for `created_by` / `actor` | `mike.greiling@bstock.com:claude` |
 | Pod | `pod_key: "foundations"` |
-| Default project for Mike's work | `fp` (keys `F00-<n>`; this is the old Jira `FP`) |
+| Default project for Mike's tasks and bugs | `mr-machine` (keys `MRM-<n>`), per Alvaro 2026-12-01. `fp` (keys `F00-<n>`, the old Jira `FP`) when Mike names it |
+| Default project for Mike's epics | `glob` (keys `GLO-<n>`) |
+| Story points | not expected; do not set unless Mike asks |
 | Tech-debt catch-all epic | `GLO-596` "Optimization Cabal Work" (the old Jira `GLOB-1987`); children set `parent_ref: "GLO-596"` |
 
 Project choice, key codes for every project, and the Jira-to-Hopper map → `references/hopper-workflow.md`.
@@ -83,10 +85,10 @@ Project choice, key codes for every project, and the Jira-to-Hopper map → `ref
 ## Work Tracking: Hopper (Jira is deprecated)
 
 - **B-Stock tracks work in Hopper.** "Ticket", "issue", "story", "task", "bug", "epic" and "item" all mean a Hopper item unless Mike names Jira. Never use GitLab Issues, and never use `glab` for ticket operations.
-- **Load `references/hopper-workflow.md` before any tracker action**: filing, claiming, moving, searching, linking, or choosing a project. A request like "create and claim a ticket in the fp project for X" is fully covered there; do it in Hopper without asking which tracker.
+- **Load `references/hopper-workflow.md` before any tracker action**: filing, claiming, moving, searching, linking, or choosing a project. A request like "create and claim a ticket for X" (or "…in the fp project") is fully covered there; do it in Hopper without asking which tracker.
 - **Jira is read-only history.** Do not create, edit, transition or comment on Jira tickets. A Jira key in conversation (`FP-123`, `GLOB-1987`, `BUGS-456`) refers to an old ticket: find its Hopper copy with the `jira = <KEY>` lookup in `references/hopper-workflow.md` and work on that. `references/jira-workflow.md` and `references/jira-attachments.md` describe how things used to work and hold the cached Jira IDs; they are not instructions.
 - **Keys look alike but are different systems.** Hopper keys are a three-character code plus a number (`F00-3811`, `GLO-596`, `FEC-7`, `BUG-3320`, `DEV-5013`). Jira keys were the project key plus a number (`FP-4164`, `GLOB-1987`, `BUGS-6700`, `DEVOPS-4760`). `F00-` is Hopper and `FP-` is Jira. Never convert one into the other by editing the prefix; look it up.
-- **File, claim and move Hopper items only on Mike's instruction.** A plain "create a ticket for X" for his own work in `fp` is filed directly and then shown to him; epics, items in another team's project, and items that name other people get a draft review first (see *Filing an item* in `references/hopper-workflow.md`).
+- **File, claim and move Hopper items only on Mike's instruction.** A plain "create a ticket for X" for his own work in `mr-machine` or `fp` is filed directly and then shown to him; epics, items in another team's project, and items that name other people get a draft review first (see *Filing an item* in `references/hopper-workflow.md`).
 - Every feature branch pushed to GitLab should have a corresponding MR.
 - Every MR should be associated with at least one Hopper item.
 - **Every QA-able item MUST have valid, QA-facing acceptance criteria BEFORE its MR is merged.** Merging auto-deploys to dev, and automated testing reads the item's `## Acceptance Criteria` section soon after. See *QA* in `references/hopper-workflow.md`.

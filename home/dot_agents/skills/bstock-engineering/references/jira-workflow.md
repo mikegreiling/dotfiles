@@ -171,6 +171,8 @@ The team kanban board is `https://bstock.atlassian.net/jira/software/c/projects/
 
 ### Story points
 
+> **Hopper, 2026-12-01: points are not expected on tasks and are not set** (Alvaro). The policy below is how estimation worked in Jira, kept in case points come back.
+
 - Scale: **Fibonacci** (1, 2, 3, 5, 8, 13, …). Field: `customfield_10049`.
 - **Estimate the effort assuming the engineer is NOT using AI assistance** — i.e. how much effort the story
   would take *without* Claude Code / Codex / Cursor. This is a deliberate current policy: points are held to
