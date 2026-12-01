@@ -2,7 +2,7 @@
 
 All IDs in this file are stable cached values. Do not look these up via MCP tools unless verifying a discrepancy.
 
-## Atlassian
+## Atlassian (Jira is deprecated since 2026-12-01 — kept for reading old tickets and for Confluence, which is still live)
 
 | Key | Value |
 |-----|-------|
@@ -86,7 +86,7 @@ Most 3MP services live under `b-stock/code/three-mp/svc/` in GitLab. Common libr
 | `ci-libs` | `820` |
 | `ci-pipelines` | `819` |
 | `ci-tools` | `821` |
-| `code-quality` | `525` _(formerly `bstock-eslint-config`)_ |
+| `code-quality` | `525` _(formerly `bstock-eslint-config`; path `b-stock/code/three-mp/common/code-quality`, not `fe/` — verified 2026-11-02)_ |
 | `dev-deps` | `569` |
 | `i18n-shared` | `838` |
 | `logging` | `529` |
@@ -94,7 +94,7 @@ Most 3MP services live under `b-stock/code/three-mp/svc/` in GitLab. Common libr
 | `qa-assistant` | `897` |
 | `skeleton-nestjs` | `514` |
 
-## Jira Project IDs
+## Jira Project IDs (deprecated — historical; Hopper equivalents are in `hopper-workflow.md`, *Old to new*)
 
 | Project Key | Name | Jira Project ID | Board ID |
 |------------|------|----------------|---------|
@@ -109,7 +109,7 @@ Most 3MP services live under `b-stock/code/three-mp/svc/` in GitLab. Common libr
 | `GLOB` | 3MP Global | _(look up if needed)_ | — |
 | `BUGS` | Bug Triage | _(look up if needed)_ | — |
 
-## Jira Custom Field IDs
+## Jira Custom Field IDs (deprecated — historical)
 
 | Field | Custom Field ID |
 |-------|----------------|
