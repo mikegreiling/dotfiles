@@ -4,6 +4,8 @@ How the team uses Slack, and how to act there on Mike's behalf via the official 
 
 ## Posting on Mike's behalf — ground rules
 
+- **Codex native Slack connector attribution (verified 2026-10-19):** messages sent through `mcp__codex_apps__slack` appear as Mike with a visible **"Sent using ChatGPT"** footer. The Claude/mcporter attribution described below is provider-specific. The helper's Claude-app authorship guard does not recognize these Codex-authored messages; do not bypass that guard just to manage them.
+
 - The MCP connection uses Mike's **user OAuth token**: messages and reactions appear **as Mike**. Messages sent via MCP carry a visible **"Sent using @Claude"** footer (verified 2026-07-22 on a scheduled send; assume all sends). Reactions show no attribution. Treat every send/react as Mike speaking, with the send footer as a transparency marker — not a substitute for confirmation.
 - **Never send a message without confirming with Mike first.** Even when a task implies a post (e.g. an MR just went ready-for-review), compose it and get his explicit go-ahead — or better, leave it as a draft. No exceptions.
 - **Reactions are lighter-weight**: when they follow from a task Mike instructed (e.g. he asks for work on an MR solicited in Slack → adding `:eyes:`/`:white_check_mark:` per the conventions below), no pre-confirmation needed — but **always tell Mike about every reaction added**, in the report for that task. Don't add reactions unrelated to what he asked for.
@@ -18,11 +20,15 @@ Messages drafted for Mike should read as if he typed them; it should not be obvi
 - Match Mike's actual register, which is visible in any DM history: lowercase informal openers, short direct sentences, light punctuation, minimal formatting in DMs, emoji rarely and only where natural. Channel posts (e.g. #fe-guild review asks) are terse link lists, not prose.
 - Before creating a draft, reread it once specifically hunting for these tells and rewrite them out.
 
+### Threads in one-to-one DMs (per Mike, 2026-10-23)
+
+Default to the main DM composer when drafting or sending in a one-to-one conversation. Avoid starting threaded replies unless needed to disambiguate multiple ongoing conversations or Mike explicitly requests a thread. A link to a DM message supplies context; it does not by itself request a threaded reply. For connector drafts, omit `thread_ts` by default in one-to-one DMs.
+
 ### Always link the things you reference (per Mike, 2026-07-27)
 
 Whenever a message mentions a specific referenceable artifact, embed the direct link rather than a bare identifier the reader has to go look up:
 
-- **Jira tickets**: make the ticket ID itself clickable — markdown `[FP-1234](https://bstock.atlassian.net/browse/FP-1234)` (the MCP converts markdown links to Slack link tokens in both sends and drafts).
+- **Tickets (Hopper items)**: make the key itself clickable — markdown `[F00-3860](https://hopper.bstock.io/F00-3860)`. For an old Jira key, link `https://hopper.bstock.io/browse/FP-1234`, which redirects to the item's Hopper copy (Jira was frozen on 2026-12-01) (the MCP converts markdown links to Slack link tokens in both sends and drafts).
 - **Merge requests**: link the MR — `[seller-portal !2095](https://gitlab.bstock.io/b-stock/code/three-mp/fe/seller-portal/-/merge_requests/2095)`.
 - **GitLab jobs/pipelines**: link the specific job (`.../-/jobs/<id>`) or pipeline (`.../-/pipelines/<id>`), not just its numeric ID.
 - Same idea for anything else with a canonical URL (Confluence pages, dashboards, commits).
@@ -31,6 +37,7 @@ Resolve real URLs (via glab/acli/known URL patterns); never guess a link. Bare I
 
 ### Draft gotchas — verify after write (verified 2026-07-22)
 
+- **User mention tokens for recently created accounts render as BLANK in drafts** (observed 2026-10-07): `<@U0AG7E08G72>` (Serhii, joined 2026) and four other 2026-joined users rendered as empty space in a DM draft while `<@UCF85FWRW>` (Alex Cadalso, long-tenured) in the same draft resolved to `@alex`. `users.info` shows no difference (same team, not restricted/stranger), so it is the draft converter's user resolution, not the account. Until the cause is found: in drafts, write such people as plain names (a DM mention would not notify them anyway) and let Mike @-mention manually if a live ping is needed; sends are untested for the same IDs.
 - **Thread replies can be drafted** (verified 2026-07-24): pass `thread_ts` to `slack_send_message_draft` and the draft attaches to that thread's composer — so "draft a response to this threaded message" works everywhere drafting works.
 - Draft slots are **per-composer, not per-channel**: the channel composer and each thread composer each hold at most ONE attached draft, and they coexist independently (channel draft + thread draft side-by-side in one conversation confirmed). Creating a draft where that composer's slot is already occupied **silently no-ops**: the API answers "Draft message is created" anyway, the old draft's content survives, and the new content is lost — verified for channel composers (2026-07-22) AND thread composers (2026-07-24).
 - The reliable signal is the **`draft_id` field in the response**: present = draft created; absent = nothing was written. Confirmed across public channels (#fe-guild, #foundation-pod), a self-DM, and a thread composer. **Check it after every `slack_send_message_draft` call.** On a missing `draft_id`, tell Mike the draft did NOT land, show him the composed text inline so nothing is lost, and either let him paste it manually or have him clear/send the existing draft before retrying.

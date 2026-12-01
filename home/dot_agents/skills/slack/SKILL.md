@@ -43,8 +43,10 @@ Search is still only a discovery step. Slack can match the user's name because t
 
 Example discovery call (Mike's B-Stock identity):
 
+(Verified 2026-10-26: the search tool no longer accepts `query`; the lexical terms go in the `keywords` array, one word or one quoted exact phrase per element. A `query` key fails validation.)
+
 ```bash
-mcporter call slack.slack_search_public_and_private --args '{"query":"\"Mike Greiling\"","content_types":"messages","channel_types":"public_channel,private_channel,mpim,im","limit":20,"sort":"timestamp","sort_dir":"desc","include_bots":false,"include_context":false,"response_format":"detailed"}' --output json --no-oauth
+mcporter call slack.slack_search_public_and_private --args '{"keywords":["\"Mike Greiling\""],"content_types":"messages","channel_types":"public_channel,private_channel,mpim,im","limit":20,"sort":"timestamp","sort_dir":"desc","include_bots":false,"include_context":false,"response_format":"detailed"}' --output json --no-oauth
 ```
 
 Do not maintain a hard-coded bot list unless a workspace-specific bot demonstrably survives `include_bots: false`. Prefer the response's `[BOT]` author metadata for any final exclusion; bot IDs and app identities are more brittle than the server-provided classification. If a B-Stock-specific exception is ever proven necessary, document its verified ID and behavior in `bstock-engineering/references/slack-workflow.md`, not here.
