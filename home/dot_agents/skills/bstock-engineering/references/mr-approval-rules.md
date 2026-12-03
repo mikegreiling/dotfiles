@@ -8,7 +8,7 @@ Who must approve a merge request, per project, for the active `b-stock/code/thre
 - **Named rules** (SMEs, Code Review, Lead, Default approvers, etc.): need approval from a specific list. **Only rules with required > 0 block the merge.** Rules marked *(optional)* require 0 and are just a suggested reviewer pool.
 - **Code owners**: file/directory-specific approvers from the repo's `CODEOWNERS` file.
 - The **`ai-code-reviewer`** bot auto-approves and fills one any-member slot on most repos. That's live state, not a rule — ignore it when reasoning about who *can* approve.
-- **Blocked/inactive users** appear in some lists but can't approve: `ryan.jenkins` (155, blocked), `mgreiling` (420, inactive — Mike's old account; use `mike.greiling`/421).
+- **Blocked/inactive users** appear in some lists but can't approve: `ryan.jenkins` (155, blocked), `joseph.spandrusyszyn` (332, blocked — Joe Spandrusyszyn departed 2026-11-30), `mgreiling` (420, inactive — Mike's old account; use `mike.greiling`/421).
 
 ## Limitations / freshness
 
@@ -30,7 +30,7 @@ Legend: ✓ = checked out under `bstock-projects/`. "req" = approvals required.
 | Project | ID | ✓ | Required to merge |
 |---------|----|----|-------------------|
 | svc/account | 522 | ✓ | any-member (2) + SMEs (1 of: mary, alexandra, michael.ilchuk, yury, al, cole, michael) |
-| svc/api-client-generator | 614 | ✓ | any-member (1) + SMEs (1 of: alvarobstock, alexandra, michael.ilchuk, yury, al, justinjames, joshua.mozley, joseph.spandrusyszyn) |
+| svc/api-client-generator | 614 | ✓ | any-member (1) + SMEs (1 of: alvarobstock, alexandra, michael.ilchuk, yury, al, justinjames, joshua.mozley, joseph.spandrusyszyn *(departed 2026-11-30, blocked)*) |
 | svc/auction | 582 | ✓ | any-member (2) + SMEs (1 of: mary, alexandra, michael.ilchuk, yury, al). *Default approvers optional.* |
 | svc/bridge | 607 | ✓ | any-member (2) |
 | svc/contract | 759 | ✓ | any-member (2) *(was 1 in this cache; re-verified live 2026-09-23)* |
@@ -39,9 +39,9 @@ Legend: ✓ = checked out under `bstock-projects/`. "req" = approvals required.
 | svc/dispute | 504 | ✓ | Code Review (2 of: mary, alvarobstock, alex.garcia, david.chan, acker, ary, igor, volodymyr, al, justinjames, umesh, joshua.mozley, parvinder, kai, ashiash, anthony.lombardo, paul). *No any-member req.* |
 | svc/docserv | 565 | ✓ | any-member (2) + SMEs (1 of: mary, alexandra, michael.ilchuk, yury, al, cole, michael, kai). *Default approvers optional.* |
 | svc/erp | 605 | ✓ | Code Review (2 of: alvarobstock, joe.ellis, alex.garcia, david.chan, acker, igor, volodymyr, al, justinjames, umesh, joshua.mozley, parvinder, kai, ashiash, paul). *No any-member req.* |
-| svc/ingestion-nestjs | 661 | ✓ | any-member (2) + Team TBD Minimal Approvers (1 of: michael.ruth, al, justinjames, umesh, calvin, joseph.spandrusyszyn, waldemar *(departed 2026-09-18)*) |
+| svc/ingestion-nestjs | 661 | ✓ | any-member (2) + Team TBD Minimal Approvers (1 of: michael.ruth, al, justinjames, umesh, calvin, joseph.spandrusyszyn *(departed 2026-11-30, blocked)*, waldemar *(departed 2026-09-18)*) |
 | svc/integration | 770 | ✓ | any-member (1) |
-| svc/listing | 628 | ✓ | any-member (2) + Team TBD Minimal Approvers (1 of: michael.ruth, al, justinjames, umesh, calvin, amit, joseph.spandrusyszyn) |
+| svc/listing | 628 | ✓ | any-member (2) + Team TBD Minimal Approvers (1 of: michael.ruth, al, justinjames, umesh, calvin, amit, joseph.spandrusyszyn *(departed 2026-11-30, blocked)*) |
 | svc/location | 546 | ✓ | any-member (2) + SMEs (1 of: mary, alvarobstock, alexandra, michael.ilchuk, yury, al, umesh, cole, michael). Code-owners: `*` → @three-mp team *(optional)* |
 | svc/notification | 576 | ✓ | Default approvers (2 of ≈ entire three-mp team). *No any-member req.* |
 | svc/offering | 735 | ✓ | any-member (2) |
@@ -61,14 +61,14 @@ Legend: ✓ = checked out under `bstock-projects/`. "req" = approvals required.
 | svc/seller-migration | 625 | ✗ | any-member (2) |
 | svc/subscription | 577 | ✗ | Code Review (2 of: acker, ary, al, justinjames, umesh, joshua.mozley, parvinder, anmol, nihit). *No any-member req.* |
 | svc/tax | 923 | ✗ | Default approvers (2 of: mary, alexandra, Cy-Kong *(departed 2026-08-25, RIF)*, michael.ilchuk, david.chan, andrii.prasolov, orest, acker, yury, ary, al, joshua.mozley, calvin, cole, michael, parvinder, anmol, nihit, kai). *No any-member req.* |
-| svc/watchlist | 561 | ✗ | any-member (2) + SMEs (1 of: mary, alexandra, michael.ilchuk, yury, al, justinjames, michael, joseph.spandrusyszyn) |
+| svc/watchlist | 561 | ✗ | any-member (2) + SMEs (1 of: mary, alexandra, michael.ilchuk, yury, al, justinjames, michael, joseph.spandrusyszyn *(departed 2026-11-30, blocked)*) |
 
 ### common/
 
 | Project | ID | ✓ | Required to merge |
 |---------|----|----|-------------------|
 | common/agent-skills | 840 | ✓ | any-member (1) + SME Approvers (1 of: mary, alvarobstock, alex.garcia, al, justinjames, paul, mike.greiling). Code-owners (path-specific, see below) |
-| common/authorization | 528 | ✓ | any-member (2) + SMEs (1 of: mary, alexandra, michael.ilchuk, yury, al, justinjames, michael, joseph.spandrusyszyn) |
+| common/authorization | 528 | ✓ | any-member (2) + SMEs (1 of: mary, alexandra, michael.ilchuk, yury, al, justinjames, michael, joseph.spandrusyszyn *(departed 2026-11-30, blocked)*) |
 | common/ci | 685 | ✓ | any-member (2) |
 | common/code-quality | 525 | ✓ | any-member (2). *(Formerly cached as `bstock-eslint-config`.)* |
 | common/i18n-shared | 838 | ✓ | any-member (0) — **no required approval** |
@@ -79,7 +79,8 @@ Legend: ✓ = checked out under `bstock-projects/`. "req" = approvals required.
 | common/qa-assistant | 897 | ✗ | any-member (2). *"current release?" rule optional.* |
 | common/ci-libs | 820 | ✗ | undetermined (no MRs yet) |
 | common/ci-pipelines | 819 | ✗ | undetermined (no MRs yet) |
-| common/ci-tools | 821 | ✗ | undetermined (no MRs yet) |
+| common/ci-tools | 821 | ✗ | any-member (0) + `ci-team` (1 of: anthony.lombardo, mike.greiling, joseph.spandrusyszyn *(departed 2026-11-30, blocked)*) + `devops-team` (1 of: orest, parvinder, david.chan) *(live `approval_rules` 2026-12-03. On an MR Mike authors, Anthony is the only eligible `ci-team` approver.)* |
+| common/ci-catalog | 1040 | ✗ | `ci-team` (1 of: anthony.lombardo, mike.greiling, joseph.spandrusyszyn *(departed 2026-11-30, blocked)*) + `devops` (1 of: parvinder, orest, david.chan) *(live `approval_rules` 2026-12-03; same single-approver caveat for Mike's own MRs)* |
 
 ### fe/
 
@@ -157,7 +158,7 @@ Only these repos have a `CODEOWNERS` file:
 | olga | Olga Chmikhun | 299 |
 | amit | Amit Negi | 311 |
 | kai | Kai DiRamio | 325 |
-| joseph.spandrusyszyn | Joe Spandrusyszyn | 332 |
+| joseph.spandrusyszyn | Joe Spandrusyszyn | 332 | *(departed 2026-11-30, blocked — never list as an approver)* |
 | ashiash | Ashish Tulsankar | 381 |
 | anthony.lombardo | Anthony Lombardo | 402 |
 | paul | Paul Robertson | 419 |
