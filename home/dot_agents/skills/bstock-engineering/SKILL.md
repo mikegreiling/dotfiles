@@ -66,7 +66,7 @@ Full service project ID mapping (19 services) → see `references/project-ids.md
 | Mike as `developer` / `me` | `mike.greiling@bstock.com` |
 | Audit name for `created_by` / `actor` | `mike.greiling@bstock.com:claude` |
 | Pod | `pod_key: "foundations"` |
-| Default project for Mike's tasks and bugs | `mr-machine` (keys `MRM-<n>`), per Alvaro 2026-12-01. `fp` (keys `F00-<n>`, the old Jira `FP`) when Mike names it |
+| Default project for Mike's tasks and bugs | `mr-machine` (keys `MRM-<n>`), per Alvaro 2026-12-01. `fp` (keys `F00-<n>`, the old Jira `FP`) when Mike names it. Switches to `fp` once `fp` is assigned to the Foundations pod (Alvaro 2026-12-02; see *Where to file what* in `references/hopper-workflow.md`) |
 | Default project for Mike's epics | `glob` (keys `GLO-<n>`) |
 | Story points | not expected; do not set unless Mike asks |
 | Tech-debt catch-all epic | `GLO-596` "Optimization Cabal Work" (the old Jira `GLOB-1987`); children set `parent_ref: "GLO-596"` |

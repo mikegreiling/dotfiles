@@ -2,7 +2,7 @@
 
 Hopper (`https://hopper.bstock.io`, formerly "bug-queue") is B-Stock's in-house work tracker. It replaced Jira for Product and Engineering on **2026-12-01**: the Jira engineering projects (BP, SP, FP, DAT, DET, BUGS, QA, CR, GLOB, XLTR, DEVOPS) became read-only that day, and Jira stays readable until early 2027. All tracking work goes through this file. `jira-workflow.md` is a historical record only.
 
-Last verified against the live server, the Hopper source and Slack on 2026-12-01. Hopper ships changes most days, so this file holds what the server cannot tell you itself: where Mike's work goes, his conventions, and the traps. **When this file and the server disagree, the server wins; correct this file in the same task.**
+Last verified against the live server, the Hopper source and Slack on 2026-12-03. Hopper ships changes most days, so this file holds what the server cannot tell you itself: where Mike's work goes, his conventions, and the traps. **When this file and the server disagree, the server wins; correct this file in the same task.**
 
 ## Quick recipe: "create and claim a ticket for X"
 
@@ -140,17 +140,19 @@ These four things are easy to confuse, and the Hopper screens use "POD" for two 
 |---|---|---|---|
 | **Project** | Where an item lives. Fixes the key prefix (`mr-machine` → `MRM-`) and the project's template. One per item, permanent. | Chosen when filing. | The Project picker and the PROJECT column. |
 | **Pod** | A team: `foundations`, `buyer`, `seller`, `data`, `devops`, `xltr` (plus `argus` and `legacy`, which are not teams). The roster is one shared list. | Admins, in Settings. | Names in the POD menus. |
-| **A project's pod** | The one pod a project is assigned to, if any. `mr-machine`, `artifact-repo` and `bstock-credits` are assigned to Foundations; `fp`, `glob`, `fe-core`, `payments` and `bugs` are assigned to none. Shared by everyone. | **Anyone**, through the "…" menu beside a project in the picker. No role check. Do not touch it without asking Mike. | The pod headings inside the Project picker. |
-| **An item's pod** (`pod_key`) | The item's own team. When empty, the item takes its project's pod. This is the "POD" field in an item's side panel; its first option, "<Name> (from project)", means "empty, inherit". | Anyone editing the item; the Jira import set it on imported items. | The POD field on the item page (hidden when the item has no pod either way), and HopQL `pod = foundations`. |
+| **A project's pod** | The one pod a project is assigned to, if any. `mr-machine`, `artifact-repo` and `bstock-credits` are assigned to Foundations; `fp`, `glob`, `fe-core`, `payments` and `bugs` are assigned to none. Shared by everyone. | **Admins only** since 2026-12-02 (HOP-686); everyone else gets a 403 and sees no "…" menu. There is no connector tool for it. | The pod headings inside the Project picker. |
+| **An item's pod** (`pod_key`) | The item's own team. When empty, the item takes its project's pod. This is the "POD" field in an item's side panel; its first option, "Inherit from project (<Name>)", means "empty, inherit". | Anyone editing the item; the Jira import set it on imported items. | The POD field on the item page (hidden when the item has no pod either way), and HopQL `pod = foundations`. |
 | **Group** | A saved set of projects on the "Groups" row, for quick filtering. **Personal**: stored per person and seeded from the pods' projects until edited. "Foundations POD" there means "the projects assigned to the Foundations pod", not "items whose pod is Foundations". | Each person, for themselves. | The Groups chips above the list. |
 
 - To see everything that belongs to the pod regardless of project, search `pod = foundations` (optionally `AND bucket = open`). The Groups chip will miss items in `fp`, `glob` and `payments`.
 - Hopper's metrics are defined to split by the item's pod, else its project's pod (`docs/metrics.md` in the Hopper repo); most of those numbers are still marked as planned there.
-- An epic is shown by the key its children store in `parent_ref`. For an epic imported from Jira that is the **Jira** key, so the EPIC column reads `GLOB-1987` for children of `GLO-596`. Both refer to the same epic.
+- Children of an epic imported from Jira still store the **Jira** key in `parent_ref`, but since 2026-12-02 (HOP-688) the EPIC column, card chip and filter chip show the epic's Hopper key (`GLO-596`), with the stored key in the tooltip. Parent text that matches no epic is marked "· no epic".
 
 ## Where to file what
 
 These defaults come from Alvaro's answers in `#foundation-pod` on 2026-12-01. A project Mike names always wins.
+
+**Pending switch to `fp` (Alvaro, 2026-12-02):** he approved assigning `fp`, `fe-core` and `payments` to the Foundations pod, and said that once that is done the pod should file new tickets in `fp`. As of 2026-12-03 an admin has not made the assignment (`list_projects` still lists `fp` under `unassigned`). Before filing with the default project, run `list_projects`: if `fp` is under the `foundations` pod, use `fp` wherever this file says `mr-machine` as the default, and correct this file.
 
 1. **A piece of engineering work Mike will do or wants tracked** → `mr-machine`, `kind: "task"`.
 2. **Tech debt, DX, tooling, CI, dependency bumps, small cross-cutting fixes** → `mr-machine` task with `parent_ref: "GLO-596"`, without asking. Alvaro confirmed `GLO-596` is still the home for tech debt. Ask about the parent only for feature work that plausibly belongs to a specific epic.
@@ -173,7 +175,7 @@ These defaults come from Alvaro's answers in `#foundation-pod` on 2026-12-01. A 
    - `project`, `kind`, `source: "coding_agent"`, `title` (300 characters at most), `summary` (800 at most), `description`.
    - `idempotency_key`: required for a task or an epic. A stable slug such as `mr-machine:pnpm-backend-pilot`. For an epic it is also the epic's identity.
    - `parent_ref`: the epic's Hopper key. Or `unplanned_reason` when there is no epic.
-   - `created_by: "mike.greiling@bstock.com:claude"` always. `pod_key: "foundations"` and `developer: "mike.greiling@bstock.com"` on Mike's own work in `mr-machine`, `fp`, `glob`, `fe-core` and `payments` (set `pod_key` even in `mr-machine`: it makes the item's team explicit instead of depending on the project's pod assignment, which anyone can change); leave both off an item filed into another team's queue.
+   - `created_by: "mike.greiling@bstock.com:claude"` always. `pod_key: "foundations"` and `developer: "mike.greiling@bstock.com"` on Mike's own work in `mr-machine`, `fp`, `glob`, `fe-core` and `payments` (set `pod_key` even in `mr-machine`: it makes the item's team explicit instead of depending on the project's pod assignment); leave both off an item filed into another team's queue.
    - Bugs: when there is no failing test or trace to name in `failing_signal`, add a one-line `verification_note` saying how the fix will be checked.
    - `repo` when one repo owns the work (the short repo name, for example `home-portal`). Automation that closes items after a production deploy needs it.
    - Optional: `links` (Hopper or Jira keys), `labels`, `product_owner`, `qa_owner`, `watchers`.
@@ -191,7 +193,7 @@ A new item starts in `proposed`. If Mike asked for it to be claimed, continue wi
 - The claim is first-come-first-served and never expires. A claim on an item that is not `actionable` or is already held is refused and the result names the status or the holder. If someone else holds it, stop and tell Mike. Do not take over another holder's item.
 - To give an item back: `unclaim_bug` (keeps the branch and MR on record). `release_bug` also clears them and is meant for agent recovery.
 - An epic is never claimed. Its children are.
-- **Reading `claimed_by`.** It is one free-text string, by convention `<operator>:<agent>[:<session>]`: who is responsible, what did the work, and an optional trace id. `human:<email>` is a person clicking in the web page; `<person>:manual` is a connector call that named no agent; `forge:build:<person>` is a Forge build run for that person; `<person>:gogo:…` is a gogo fixer. Through `mcporter` the operator part is bound to Mike's sign-in whatever is sent, and the agent part is ours to send, which is why the actor is always `mike.greiling@bstock.com:claude`. The server may store a normalized form, so never compare the returned `claimed_by` to the string that was sent; search with HopQL `claimed_by = mike.greiling`.
+- **Reading `claimed_by`.** It is one free-text string, by convention `<operator>:<agent>[:<session>]`: who is responsible, what did the work, and an optional trace id. `human:<email>` is a person clicking in the web page; `<person>:manual` is a connector call that named no agent; `forge:build:<person>` is a Forge build run for that person; `<person>:gogo:…` is a gogo fixer. Through `mcporter` the operator part is bound to Mike's sign-in whatever is sent, and the agent part is ours to send, which is why the actor is always `mike.greiling@bstock.com:claude`. The server may store a normalized form, so never compare the returned `claimed_by` to the string that was sent; search with HopQL `claimed_by = mike.greiling`. Since 2026-12-02 (HOP-685) the server also splits every claim into `claimed_person` (an email), `claimed_agent` and `claimed_session` on the item, and `claimed_by = <person>` and the Mine view match on the person whatever the string's shape. Read those fields instead of parsing `claimed_by`.
 - What could pick up an unclaimed `actionable` item: `gogo-fixer` (bugs in repos that have a `gogo.config`) and Forge (only when a person runs it on the item, or on an epic whose `automation` is on). Leave an epic's `automation` unset unless Mike asks for Forge.
 
 ## Lifecycle
@@ -259,7 +261,7 @@ GitLab's ticket links point at Hopper since 2026-11-29: a bare key in an MR titl
 - The AI Tester takes items that reach `deployed` in repos it covers, holds them with `blocked_by: ai-tester`, and when it cannot finish adds the label `needs-manual-qa` and waits for a person. If Mike has checked the item on dev himself, the stated practice is: add a note saying what was checked, unblock it, and remove `needs-manual-qa`. Whether it picks up an item a person moved to `deployed` by hand in Mike's repos is unverified; look at the item after the dev deploy instead of assuming.
 - `qa_owner` (up to three) names the QA engineers testing an item. QA set it; do not set it for them unless Mike asks.
 - Labels: `manual-qa` asks for a person's walk-through; `test-<tag>` (a test group, lower case) and `test-skip` (needs no automated tests) drive release test selection. `test-skip` is **not** a QA bypass.
-- **Non-testable work (spikes, docs, build tooling, CI config): add the label `nontestable`** (Anthony, `#team-forge`, 2026-12-01). The AI Tester and DART skip items that carry it, and once the work has shipped the item can go straight from `deployed` to `closed` with `verify_bug` green. Say why in the acceptance criteria section ("Not testable by QA: developer-facing only; verified by …"). As in Jira, confirm with Mike before closing an item this way. HOP-677 will document this in Hopper and make every QA lane honor the label.
+- **Non-testable work (spikes, docs, build tooling, CI config): add the label `nontestable`** (Anthony, `#team-forge`, 2026-12-01). The AI Tester and DART skip items that carry it, and once the work has shipped the item can go straight from `deployed` to `closed` with `verify_bug` green. Say why in the acceptance criteria section ("Not testable by QA: developer-facing only; verified by …"). As in Jira, confirm with Mike before closing an item this way. HOP-677 shipped this on 2026-12-02: the ticket guide documents it (alias `no-test`), and the manual-QA hold queue, release holds, DART and the AI Tester all skip such items. The "+ label" box suggests `nontestable` as you type (HOP-689).
 - To help write QA-facing criteria, the `jira-ac-assistant` skill's guidance still applies to the wording. It is in the disabled `bstock-common` plugin; read `~/.claude/plugins/cache/bstock-engineering/bstock-common/<latest version>/skills/jira-ac-assistant/SKILL.md` directly and ignore its Jira mechanics.
 
 ## Forge
@@ -271,7 +273,7 @@ Everything in this file works without Forge, and working an item by hand is allo
 ## Gaps and traps (as of 2026-12-01)
 
 - No single call files and claims, or files straight into `actionable`. Three calls.
-- No "close as already done" for an item whose work shipped before anyone tracked it in Hopper. HOP-678 adds a one-step "close as shipped" that needs the MR and counts as done in the epic's progress; until it ships, hold such items instead of rejecting them.
+- An item whose work shipped before anyone tracked it in Hopper is closed with `close_shipped` (HOP-678, shipped 2026-12-02; "Already shipped" in the item page's Close dialog). It works from `proposed` through `fixed`, needs an MR (`mr_url`, or `repo` + `mr_iid`) or a commit SHA, and counts as done in the epic's progress. Only the item's developer, its product owner or an admin may do it, so Mike can close his own items this way but not other people's. Not yet exercised through `mcporter`; read the tool's schema first. Do not reject such items.
 - To list an epic's children across projects use HopQL `epic = <KEY>`. `parent_ref` is not a HopQL field (although the tool description says it is), and the separate `parent_ref` filter only finds children in the one `project` you pass.
 - HopQL cannot ask "was not imported" (`jira IS EMPTY` is refused); use `source != jira`. It has no history operators (no "status changed after"); `list_events` reads an item's history.
 - `find_bugs` has no field list: it is the short projection or every column.
@@ -281,7 +283,7 @@ Everything in this file works without Forge, and working an item by hand is allo
 
 ## Open questions (update as they are answered)
 
-- Answered by Alvaro, 2026-12-01: hand-filed work goes in `mr-machine`, epics in `glob`, `GLO-596` is still the tech-debt home, points are not expected.
-- Whether `fp` (and `fe-core`, `payments`) should be assigned to the Foundations pod so they appear in everyone's "Foundations POD" group.
+- Answered by Alvaro, 2026-12-01: hand-filed work goes in `mr-machine`, epics in `glob`, `GLO-596` is still the tech-debt home, points are not expected. 2026-12-02: assign `fp`, `fe-core` and `payments` to Foundations, then file new tickets in `fp` (see *Where to file what*).
+- Which admin makes that pod assignment, and when.
 - Who moves a hand-worked, testable item from `deployed` to `closed`.
-- Jira attachments and inline images: Anthony took this on as HOP-679 (2026-12-01). Until it ships, the originals are only in Jira.
+- Jira attachments and inline images: the import pass was built (HOP-679, 2026-12-02) but had not been run on production as of 2026-12-03; it waits on Ken's go. Until it runs, the originals are only in Jira.
