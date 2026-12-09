@@ -2,7 +2,7 @@
 
 Hopper (`https://hopper.bstock.io`, formerly "bug-queue") is B-Stock's in-house work tracker. It replaced Jira for Product and Engineering on **2026-12-01**: the Jira engineering projects (BP, SP, FP, DAT, DET, BUGS, QA, CR, GLOB, XLTR, DEVOPS) became read-only that day, and Jira stays readable until early 2027. All tracking work goes through this file. `jira-workflow.md` is a historical record only.
 
-Last verified against the live server, the Hopper source and Slack on 2026-12-03. Hopper ships changes most days, so this file holds what the server cannot tell you itself: where Mike's work goes, his conventions, and the traps. **When this file and the server disagree, the server wins; correct this file in the same task.**
+Last verified against the live server, the Hopper source and Slack on 2026-12-09. Hopper ships changes most days, so this file holds what the server cannot tell you itself: where Mike's work goes, his conventions, and the traps. **When this file and the server disagree, the server wins; correct this file in the same task.**
 
 ## Quick recipe: "create and claim a ticket for X"
 
@@ -12,11 +12,11 @@ mcporter call hopper.find_bugs --args '{"scope":"all","hopql":"title ~ \"pnpm\" 
 
 # 2. File it (lands in `proposed`)
 mcporter call hopper.file_bug --output json --no-oauth --args '{
-  "project": "mr-machine", "kind": "task", "source": "coding_agent",
+  "project": "fp", "kind": "task", "source": "coding_agent",
   "title": "[fe-core] Short sentence in product words",
   "summary": "A few plain sentences: the problem, what we want, how we will know it is done.",
   "description": "## Context\n...\n\n## Scope of Work\n...\n\n## Acceptance Criteria\n...",
-  "idempotency_key": "mr-machine:short-stable-slug",
+  "idempotency_key": "fp:short-stable-slug",
   "parent_ref": "GLO-596",
   "pod_key": "foundations",
   "developer": "mike.greiling@bstock.com",
@@ -25,11 +25,11 @@ mcporter call hopper.file_bug --output json --no-oauth --args '{
 }'
 
 # 3. Promote, then claim straight away (two calls; there is no single one)
-mcporter call hopper.triage_bug --args '{"bug_id":"MRM-812","decision":"promote","actor":"mike.greiling@bstock.com:claude"}' --output json --no-oauth
-mcporter call hopper.claim_bug  --args '{"bug_id":"MRM-812","actor":"mike.greiling@bstock.com:claude"}' --output json --no-oauth
+mcporter call hopper.triage_bug --args '{"bug_id":"F00-3999","decision":"promote","actor":"mike.greiling@bstock.com:claude"}' --output json --no-oauth
+mcporter call hopper.claim_bug  --args '{"bug_id":"F00-3999","actor":"mike.greiling@bstock.com:claude"}' --output json --no-oauth
 ```
 
-Then report the key as a link: `[MRM-812](https://hopper.bstock.io/MRM-812)`. When Mike names a project ("in the fp project"), use that project instead (`"project": "fp"`, keys `F00-`). The rest of this file explains each choice in that recipe.
+Then report the key as a link: `[F00-3999](https://hopper.bstock.io/F00-3999)`. When Mike names another project ("in the fe-core project"), use that project instead (`"project": "fe-core"`, keys `FEC-`). The rest of this file explains each choice in that recipe.
 
 ## Access
 
@@ -58,7 +58,7 @@ mcporter call hopper.<tool> --args '<json>' --output json --no-oauth
 | Epic | `epic` | A container, not a unit of work. It cannot be claimed, started or resolved. |
 | Issue type field | `kind` | The only way to tell an epic from a task. The key does not show it (`GLO-596` is an epic, `GLO-3343` is a task). Search with `kind = epic`. |
 | Project key (`FP`) | `project` (`fp`) plus a three-character key code (`F00`) | See the table below. |
-| Pod field (on GLOB epics only) | `pod_key` on any item | Mike's pod is `foundations`. Set it on what he files in `mr-machine`, `fp`, `glob`, `fe-core` and `payments`. Leave it off items filed into another team's queue (`bugs`, `devops`, `hopper`, `forge`…). |
+| Pod field (on GLOB epics only) | `pod_key` on any item | Mike's pod is `foundations`. Set it on what he files in `fp`, `glob`, `fe-core` and `payments`. Leave it off items filed into another team's queue (`bugs`, `devops`, `hopper`, `forge`…). |
 | Assignee | `developer` (an `@bstock.com` email) and, separately, the claim (`claimed_by`) | `developer` says whose item it is. The claim says who is working it now. Claiming sets `developer` if it was empty. |
 | Reporter | `created_by` | |
 | Epic Link / parent | `parent_ref` | One level: item → epic. |
@@ -93,8 +93,8 @@ Hopper-only projects that matter to Mike:
 
 | Project | Key code | Use |
 |---|---|---|
-| `fe-core` | `FEC-` | Exists for fe-core-only work (7 items so far). Use it when Mike names it; otherwise fe-core work goes in `mr-machine` with `repo: "fe-core"`. |
-| `mr-machine` | `MRM-` | **Mike's default project for hand-filed tasks and bugs** (Alvaro, 2026-12-01). It is named after Forge's old name and began as the company-wide home for Forge-built work (Ken, Justin James, Al and Buyer-pod people filed most of its first 800 items), and it is the only general-purpose project assigned to the Foundations pod, so it is what the "Foundations POD" group shows. |
+| `fe-core` | `FEC-` | Exists for fe-core-only work (7 items so far). Use it when Mike names it; otherwise fe-core work goes in `fp` with `repo: "fe-core"`. |
+| `mr-machine` | `MRM-` | **Not Mike's project; do not file hand-made work here.** It is named after Forge's old name and is the company-wide home for Forge-built work. It sat under the Foundations pod only because Justin James was driving it (Anthony, 2026-12-08), which is why Alvaro first named it as the pod's default on 2026-12-01. Anthony removed it from the Foundations pod on 2026-12-08, and it is now assigned to no pod. Items Mike filed there between 12-01 and 12-08 stay where they are. |
 | `payments` | `PAM-` | Payments work for the Foundations pod (for example PAM-9). |
 | `hopper` | `HOP-` | Bugs and feature requests **about Hopper itself**. |
 | `forge` | `FOG-` | Bugs and requests about Forge. |
@@ -124,7 +124,7 @@ mcporter call hopper.find_bugs --args '{"scope":"all","hopql":"jira = FP-4164"}'
 | Was (Jira) | Now (Hopper) |
 |---|---|
 | "File it in FP" (named explicitly) | `project: "fp"`, key `F00-<n>` |
-| A ticket for Mike's work, no project named | `project: "mr-machine"`, key `MRM-<n>` |
+| A ticket for Mike's work, no project named | `project: "fp"`, key `F00-<n>` |
 | `GLOB-1987` "Optimization Cabal Work", the tech-debt catch-all epic | `GLO-596` (same title; label `work-tech-debt`). Default parent for tech-debt-class tasks: `parent_ref: "GLO-596"` |
 | "Epics go in GLOB, never FP" | Epics go in `glob` with `pod_key: "foundations"` (Alvaro, 2026-12-01). |
 | "Always Story, never Task" | Always `kind: "task"` (there is nothing else). |
@@ -138,25 +138,25 @@ These four things are easy to confuse, and the Hopper screens use "POD" for two 
 
 | Term | What it is | Who sets it | Where you see it |
 |---|---|---|---|
-| **Project** | Where an item lives. Fixes the key prefix (`mr-machine` → `MRM-`) and the project's template. One per item, permanent. | Chosen when filing. | The Project picker and the PROJECT column. |
+| **Project** | Where an item lives. Fixes the key prefix (`fp` → `F00-`) and the project's template. One per item, permanent. | Chosen when filing. | The Project picker and the PROJECT column. |
 | **Pod** | A team: `foundations`, `buyer`, `seller`, `data`, `devops`, `xltr` (plus `argus` and `legacy`, which are not teams). The roster is one shared list. | Admins, in Settings. | Names in the POD menus. |
-| **A project's pod** | The one pod a project is assigned to, if any. `mr-machine`, `artifact-repo` and `bstock-credits` are assigned to Foundations; `fp`, `glob`, `fe-core`, `payments` and `bugs` are assigned to none. Shared by everyone. | **Admins only** since 2026-12-02 (HOP-686); everyone else gets a 403 and sees no "…" menu. There is no connector tool for it. | The pod headings inside the Project picker. |
+| **A project's pod** | The one pod a project is assigned to, if any. Since 2026-12-08 `fp`, `fe-core`, `payments`, `artifact-repo` and `bstock-credits` are assigned to Foundations; `glob`, `bugs`, `mr-machine`, `sp` and `bp` are assigned to none. Shared by everyone. | **Admins only** since 2026-12-02 (HOP-686); everyone else gets a 403 and sees no "…" menu. There is no connector tool for it. | The pod headings inside the Project picker. |
 | **An item's pod** (`pod_key`) | The item's own team. When empty, the item takes its project's pod. This is the "POD" field in an item's side panel; its first option, "Inherit from project (<Name>)", means "empty, inherit". | Anyone editing the item; the Jira import set it on imported items. | The POD field on the item page (hidden when the item has no pod either way), and HopQL `pod = foundations`. |
 | **Group** | A saved set of projects on the "Groups" row, for quick filtering. **Personal**: stored per person and seeded from the pods' projects until edited. "Foundations POD" there means "the projects assigned to the Foundations pod", not "items whose pod is Foundations". | Each person, for themselves. | The Groups chips above the list. |
 
-- To see everything that belongs to the pod regardless of project, search `pod = foundations` (optionally `AND bucket = open`). The Groups chip will miss items in `fp`, `glob` and `payments`.
+- To see everything that belongs to the pod regardless of project, search `pod = foundations` (optionally `AND bucket = open`). The Groups chip will miss items in `glob`, `bugs` and `mr-machine`.
 - Hopper's metrics are defined to split by the item's pod, else its project's pod (`docs/metrics.md` in the Hopper repo); most of those numbers are still marked as planned there.
 - Children of an epic imported from Jira still store the **Jira** key in `parent_ref`, but since 2026-12-02 (HOP-688) the EPIC column, card chip and filter chip show the epic's Hopper key (`GLO-596`), with the stored key in the tooltip. Parent text that matches no epic is marked "· no epic".
 
 ## Where to file what
 
-These defaults come from Alvaro's answers in `#foundation-pod` on 2026-12-01. A project Mike names always wins.
+These defaults come from Alvaro's answers in `#foundation-pod` on 2026-12-01 and 2026-12-02. A project Mike names always wins.
 
-**Pending switch to `fp` (Alvaro, 2026-12-02):** he approved assigning `fp`, `fe-core` and `payments` to the Foundations pod, and said that once that is done the pod should file new tickets in `fp`. As of 2026-12-03 an admin has not made the assignment (`list_projects` still lists `fp` under `unassigned`). Before filing with the default project, run `list_projects`: if `fp` is under the `foundations` pod, use `fp` wherever this file says `mr-machine` as the default, and correct this file.
+**The default project is `fp`** (since 2026-12-08). Alvaro first answered `mr-machine`, then on 2026-12-02 said the pod should file new tickets in `fp` once `fp`, `fe-core` and `payments` were assigned to the Foundations pod. Anthony made that assignment on 2026-12-08 and took `mr-machine` out of the pod.
 
-1. **A piece of engineering work Mike will do or wants tracked** → `mr-machine`, `kind: "task"`.
-2. **Tech debt, DX, tooling, CI, dependency bumps, small cross-cutting fixes** → `mr-machine` task with `parent_ref: "GLO-596"`, without asking. Alvaro confirmed `GLO-596` is still the home for tech debt. Ask about the parent only for feature work that plausibly belongs to a specific epic.
-3. **A defect in the product** (something QA, support or a user would report) → `bugs`, `kind: "bug"`, using that project's layout. Triage moves it to a team. **A bug Mike is about to fix himself** as part of his own work can go straight in `mr-machine` as `kind: "bug"`; if it is unclear which this is, ask.
+1. **A piece of engineering work Mike will do or wants tracked** → `fp`, `kind: "task"`.
+2. **Tech debt, DX, tooling, CI, dependency bumps, small cross-cutting fixes** → `fp` task with `parent_ref: "GLO-596"`, without asking. Alvaro confirmed `GLO-596` is still the home for tech debt. Ask about the parent only for feature work that plausibly belongs to a specific epic.
+3. **A defect in the product** (something QA, support or a user would report) → `bugs`, `kind: "bug"`, using that project's layout. Triage moves it to a team. **A bug Mike is about to fix himself** as part of his own work can go straight in `fp` as `kind: "bug"`; if it is unclear which this is, ask.
 4. **An epic** → `glob`, `kind: "epic"`, `pod_key: "foundations"`, unless Mike names another project. Use an epic when the items together are one deliverable; use a label when they only share a theme.
 5. **A DevOps request** → `devops`, following `get_project_template` exactly.
 6. **A problem with Hopper, Forge or a plugin** → `hopper`, `forge`, `bstock-claude-plugins`.
@@ -168,14 +168,14 @@ These defaults come from Alvaro's answers in `#foundation-pod` on 2026-12-01. A 
    - Task: `summary` field, then a description with `## Open Questions` (only if any), `## Context`, `## Scope of Work`, `## Acceptance Criteria` (last).
    - Bug in `bugs`: one or two sentences, then `## Steps to reproduce`, `## Expected`, `## Actual`, `## Evidence`. Bug elsewhere: Steps, Expected, Actual, Test data / Evidence, notes last.
    - Epic: TLDR, Background, Requirements (each with a `Done when:` line), How success is measured, Out of scope.
-   - `devops`: its own template; call `get_project_template` with the project first. `fp`, `fe-core` and `mr-machine` have no template.
+   - `devops`: its own template; call `get_project_template` with the project first. `fp` and `fe-core` have no template.
 2. **Search first** (see *Searching*): `find_bugs` with `scope: "all"`, and `find_similar`. Adopt an existing item, including an imported one, instead of filing a second.
-3. **Draft review.** When Mike says to create or file a task or bug of his own in `mr-machine`, `fp` or `fe-core`, file it without a separate approval round, then show him what was filed with its link; a wrong detail is fixed with `edit_bug`. **Show the draft and wait for his go-ahead first** when the item is an epic, goes into another team's project (`bugs`, `devops`, `hopper`, `forge`, `bp`, `sp`…), names another person as developer, product owner or watcher (they get a Slack DM), or when he asks to see it. If facts the item needs are missing (which listing, which environment, what was observed), ask for them instead of inventing them.
+3. **Draft review.** When Mike says to create or file a task or bug of his own in `fp` or `fe-core`, file it without a separate approval round, then show him what was filed with its link; a wrong detail is fixed with `edit_bug`. **Show the draft and wait for his go-ahead first** when the item is an epic, goes into another team's project (`bugs`, `devops`, `hopper`, `forge`, `bp`, `sp`…), names another person as developer, product owner or watcher (they get a Slack DM), or when he asks to see it. If facts the item needs are missing (which listing, which environment, what was observed), ask for them instead of inventing them.
 4. **`file_bug`** with:
    - `project`, `kind`, `source: "coding_agent"`, `title` (300 characters at most), `summary` (800 at most), `description`.
-   - `idempotency_key`: required for a task or an epic. A stable slug such as `mr-machine:pnpm-backend-pilot`. For an epic it is also the epic's identity.
+   - `idempotency_key`: required for a task or an epic. A stable slug such as `fp:pnpm-backend-pilot`. For an epic it is also the epic's identity.
    - `parent_ref`: the epic's Hopper key. Or `unplanned_reason` when there is no epic.
-   - `created_by: "mike.greiling@bstock.com:claude"` always. `pod_key: "foundations"` and `developer: "mike.greiling@bstock.com"` on Mike's own work in `mr-machine`, `fp`, `glob`, `fe-core` and `payments` (set `pod_key` even in `mr-machine`: it makes the item's team explicit instead of depending on the project's pod assignment); leave both off an item filed into another team's queue.
+   - `created_by: "mike.greiling@bstock.com:claude"` always. `pod_key: "foundations"` and `developer: "mike.greiling@bstock.com"` on Mike's own work in `fp`, `glob`, `fe-core` and `payments` (set `pod_key` even though `fp` belongs to the pod: it makes the item's team explicit instead of depending on the project's pod assignment); leave both off an item filed into another team's queue.
    - Bugs: when there is no failing test or trace to name in `failing_signal`, add a one-line `verification_note` saying how the fix will be checked.
    - `repo` when one repo owns the work (the short repo name, for example `home-portal`). Automation that closes items after a production deploy needs it.
    - Optional: `links` (Hopper or Jira keys), `labels`, `product_owner`, `qa_owner`, `watchers`.
@@ -266,9 +266,9 @@ GitLab's ticket links point at Hopper since 2026-11-29: a bare key in an MR titl
 
 ## Forge
 
-Forge is the company's intended way to build from Hopper: `/forge:forge-archie <EPIC>` shapes an epic into tasks, `/forge:forge-codey <TASK>` builds one task into one MR, `/forge:forge-radar <TASK>` follows the MR through merge, deploy and testing, and `forge go <TASK>` does the last two unattended. Forge files into `mr-machine` by default (the same project Mike's hand-filed work goes in) and needs onboarding (`/forge:forge-onboard --profile 3mp`), which Mike has not done.
+Forge is the company's intended way to build from Hopper: `/forge:forge-archie <EPIC>` shapes an epic into tasks, `/forge:forge-codey <TASK>` builds one task into one MR, `/forge:forge-radar <TASK>` follows the MR through merge, deploy and testing, and `forge go <TASK>` does the last two unattended. Forge files into `mr-machine` by default and needs onboarding (`/forge:forge-onboard --profile 3mp`), which Mike has not done.
 
-Everything in this file works without Forge, and working an item by hand is allowed. Do not run `/forge:*` commands or set an epic's `automation` unless Mike asks. Because Forge works in `mr-machine` too, claim a hand-filed item there straight after promoting it.
+Everything in this file works without Forge, and working an item by hand is allowed. Do not run `/forge:*` commands or set an epic's `automation` unless Mike asks.
 
 ## Gaps and traps (as of 2026-12-01)
 
@@ -283,7 +283,6 @@ Everything in this file works without Forge, and working an item by hand is allo
 
 ## Open questions (update as they are answered)
 
-- Answered by Alvaro, 2026-12-01: hand-filed work goes in `mr-machine`, epics in `glob`, `GLO-596` is still the tech-debt home, points are not expected. 2026-12-02: assign `fp`, `fe-core` and `payments` to Foundations, then file new tickets in `fp` (see *Where to file what*).
-- Which admin makes that pod assignment, and when.
+- Answered by Alvaro, 2026-12-01: hand-filed work goes in `mr-machine`, epics in `glob`, `GLO-596` is still the tech-debt home, points are not expected. 2026-12-02: assign `fp`, `fe-core` and `payments` to Foundations, then file new tickets in `fp`. Anthony made the assignment on 2026-12-08, so the default is `fp`.
 - Who moves a hand-worked, testable item from `deployed` to `closed`.
 - Jira attachments and inline images: the import pass was built (HOP-679, 2026-12-02) but had not been run on production as of 2026-12-03; it waits on Ken's go. Until it runs, the originals are only in Jira.
