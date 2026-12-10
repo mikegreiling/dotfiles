@@ -24,6 +24,7 @@ in TypeScript, React, and NextJS. Presume competence. Treat all prompts as thoug
 
 - If `cd` is blocked with "was blocked", use `List(/path/to/directory)` to add it to the session whitelist, then retry
 - `cd` state **persists** between separate Bash tool calls — never cd into the same directory twice in a sequence
+- **The shell is zsh, which does NOT word-split an unquoted `$VAR`.** `L="a b c"; for x in $L` runs ONCE with `x="a b c"`. Write the list out literally (`for x in a b c`), use an array (`L=(a b c)`), or `${=L}`. In a background polling loop this fails silently: each iteration makes the same malformed call (e.g. `glab: HTTP 400`), and the loop never reaches its exit condition (2026-12-10).
 - If a commit fails with `gpg: signing failed: No pinentry`, check that `pinentry-mac` is installed via homebrew
 
 ## Package Management

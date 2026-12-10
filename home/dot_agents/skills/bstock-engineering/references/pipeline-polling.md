@@ -53,6 +53,13 @@ The poller's job is to wake you up *oriented* — terminal status, the job roste
 | `124` | timed out |
 | `3` | usage / auth error |
 
+## Several pipelines, or waiting for merges
+
+- **Several pipelines:** launch one background poller per pipeline rather than a hand-written loop.
+- **Waiting for MRs to merge** (auto-merge set, for example) is not something the poller does. Write a small `glab api` loop instead, run in the background.
+- **The Bash tool runs zsh, which does not word-split an unquoted `$VAR`.** `M="400:2396 848:347"; for p in $M` runs ONCE with the whole string, so every API path is malformed and GitLab answers `HTTP 400`. Because the loop can never see a terminal state, it never exits. (Verified 2026-12-10: two watchers sat on `glab: HTTP 400` until they were stopped.) Write the list literally (`for p in 400:2396 848:347; do`), or use a zsh array (`M=(400:2396 848:347); for p in $M`).
+- **Treat an API error as an error.** Guard each call (`r=$(glab api …) || r=apierror`). Check the first iteration's output before trusting the loop.
+
 ## When NOT to use this
 
 This is for **waiting**. To read pipeline/job *details into context* or to *act* on GitLab (create/merge MRs, retry pipelines, post notes), use `glab` directly — not this poller.
