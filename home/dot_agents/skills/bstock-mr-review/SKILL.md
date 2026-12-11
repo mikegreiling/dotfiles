@@ -17,8 +17,7 @@ Load `bstock-engineering` (its Slack and GitLab references) and `bstock-code-rev
 - **GitLab MR URL**: optionally search Slack for the MR URL to find a matching review request (`slack_search_public_and_private`, keywords = the MR path or `!<iid>`, newest first). If there isn't one, skip the Slack draft and say so in the report.
 - **Several MRs**: review each in its own sub-agent (`opus-executor`) running this skill, in parallel, then merge the reports. One Slack draft per thread at most.
 
-Run `mcporter` from a directory without an asdf `.tool-versions` that lacks mcporter's runtime (e.g. the workspace root, not inside a portal repo), or it fails with "No version is set for command mcporter". If it answers `Unknown MCP server 'slack'`, the shell is missing the XDG variables (the registry lives at `~/.config/mcporter/mcporter.json`, the token vault under `~/.local/share/mcporter`): prefix the call with `export XDG_CONFIG_HOME=~/.config XDG_DATA_HOME=~/.local/share XDG_STATE_HOME=~/.local/state;`.
-
+Run `mcporter` from a directory without an asdf `.tool-versions` that lacks mcporter's runtime (e.g. the workspace root, not inside a portal repo), or it fails with "No version is set for command mcporter".
 **Re-reviews** ("X addressed the feedback, take another look"): diff the previous reviewed head against the new head (both SHAs are in the discussion's "changed this line in version N" notes, or in the old `diff_refs`), read the author's replies on each thread, and check each fix against what the note asked. Don't resolve threads; that's Mike's call. If nothing new turns up, stage no GitLab notes and say so. The Slack draft is a short follow-up in the same thread.
 
 ## 2. Gather context

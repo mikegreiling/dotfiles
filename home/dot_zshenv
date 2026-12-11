@@ -1,3 +1,12 @@
+# XDG base directories for every shell, including non-interactive ones (agents,
+# IDE tasks, apps launched from the Dock that never run .zshrc). Tools like
+# mcporter find their config and credentials through these. ~/.config/exports
+# sets the same values for interactive zsh and bash.
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+
 # Detect LLM agents and ensure GPG pinentry behaves appropriately
 if [[ "$CODEX_SHELL" == "1" ]]; then
     export _IS_CODEX=1
