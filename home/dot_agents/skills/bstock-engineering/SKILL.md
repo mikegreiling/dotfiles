@@ -177,22 +177,16 @@ acli jira workitem view FP-123 --fields "summary,status,created,updated,descript
 
 ## Project Memory Files (AGENTS.md / CLAUDE.md)
 
-The convention for B-Stock repos: agent guidance lives in a single `AGENTS.md` at the repo root (readable by any agent — Claude Code, Codex, Cursor, opencode). `CLAUDE.md` is a shell whose first line is `@AGENTS.md` (Claude Code inlines the import at session start — no extra turn), followed only by Claude-Code-specific guidance that cannot live in AGENTS.md (high bar; usually nothing). `fe-core/AGENTS.md` is the reference example.
+The convention for B-Stock repos: agent guidance lives in a single `AGENTS.md` at the repo root (readable by any agent — Claude Code, Codex, Cursor, opencode), and there is **no `CLAUDE.md`**. `fe-core/AGENTS.md` is the reference example for content.
 
-The canonical CLAUDE.md shell (use verbatim for new repos):
+**No `CLAUDE.md` shim in new migrations (Mike, 2026-12-11).** Claude Code 2.1.277+ reads `AGENTS.md` natively when the project has no `CLAUDE.md` (see https://code.claude.com/docs/en/memory#agents-md), so the old `@AGENTS.md` shell is no longer written. First done this way in cms-portal !147. Details that matter:
 
-```markdown
-@AGENTS.md
+- Repos migrated in July 2026 still carry a `CLAUDE.md` whose first line is `@AGENTS.md`. Those keep working; do not remove one unless Mike asks, and do not copy it into a new repo.
+- Claude Code reads `AGENTS.md` **only when no `CLAUDE.md` exists in the working directory or above it**. A parent-directory `CLAUDE.md` (for example `bstock-projects/CLAUDE.md` on Mike's machine) suppresses a repo's `AGENTS.md` unless `/config` → "Project instructions" is set to load both (`claude-md-and-agents-md`). Mention this when it could explain missing repo guidance.
+- Keep a `CLAUDE.md` only for guidance that is truly Claude-Code-specific and cannot live in `AGENTS.md` (high bar; usually nothing). If one is needed, its first line must be `@AGENTS.md`, because a `CLAUDE.md` turns the native `AGENTS.md` read off.
+- When a migration omits the shim, say so in the MR description (reviewers used to the July pattern will look for it).
 
-The agent guidance for this repo lives in [AGENTS.md](./AGENTS.md) (imported above). Add Claude-Code-specific guidance below only if it cannot live in AGENTS.md.
-
-<!--
-The @AGENTS.md import above is the official Claude Code pattern for repos that keep agent guidance in AGENTS.md — see https://code.claude.com/docs/en/memory#agents-md (Claude Code does not read AGENTS.md natively; imports are inlined at session start with no extra turn).
-This HTML comment is stripped when Claude Code ingests CLAUDE.md, so it adds no model context. If that assumption ever changes, trim this comment.
--->
-```
-
-When migrating a repo's CLAUDE.md to this convention, use a **two-commit structure** so the change is reviewable: commit 1 moves the CLAUDE.md content to AGENTS.md **verbatim** (`git mv`, zero content changes) and writes the CLAUDE.md shell; commit 2 makes all functional edits **in place**. Reviewers then see the real changes in one diff instead of comparing across files.
+When migrating a repo's CLAUDE.md to this convention, use a **two-commit structure** so the change is reviewable: commit 1 moves the CLAUDE.md content to AGENTS.md **verbatim** (`git mv`, zero content changes, no replacement file); commit 2 makes all functional edits **in place**. Reviewers then see the real changes in one diff instead of comparing across files.
 
 When editing an AGENTS.md (commit 2, or any later edit):
 

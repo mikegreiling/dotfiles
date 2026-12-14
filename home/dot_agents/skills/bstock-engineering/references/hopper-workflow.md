@@ -266,7 +266,7 @@ GitLab's ticket links point at Hopper since 2026-11-29: a bare key in an MR titl
 
 ## Forge
 
-Forge is the company's intended way to build from Hopper: `/forge:forge-archie <EPIC>` shapes an epic into tasks, `/forge:forge-codey <TASK>` builds one task into one MR, `/forge:forge-radar <TASK>` follows the MR through merge, deploy and testing, and `forge go <TASK>` does the last two unattended. Forge files into `mr-machine` by default and needs onboarding (`/forge:forge-onboard --profile 3mp`), which Mike has not done.
+Forge is the company's intended way to build from Hopper: `/forge:forge-archie <EPIC>` shapes an epic into tasks, `/forge:forge-codey <TASK>` builds one task into one MR, `/forge:forge-radar <TASK>` follows the MR through merge, deploy and testing, and `forge go <TASK>` does the last two unattended. Forge files into `mr-machine` by default and needs onboarding (`/forge:forge-onboard --profile 3mp`). Mike's machine has been set up since 2026-12-04 (plugins installed, `forge doctor` required rows green); after each forge plugin update re-run `node ~/.forge/patch-identity.mjs` and `forge doctor --fresh`. Codey also builds a hand-filed task with no Spec Kit block, provided the item's `repo` field is set (verified in forge 0.102.0, 2026-12-10).
 
 Everything in this file works without Forge, and working an item by hand is allowed. Do not run `/forge:*` commands or set an epic's `automation` unless Mike asks.
 
