@@ -14,6 +14,9 @@ task-started resources, and settling on Drop. Never merge or close a teammate's
 PR/MR. Use `leaving-pr-comments` for every GitHub comment if available.
 On GitLab, follow the project’s commenting conventions.
 
+Use thread and project context to identify where each issue is tracked,
+even when the tracker is separate from the code host.
+
 ## 1. Check if the work is still needed
 
 Fetch latest `origin` and verify against live GitHub or GitLab state and the current default
