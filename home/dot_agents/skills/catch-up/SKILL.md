@@ -8,21 +8,22 @@ description: Trigger this if the user says 'catch up' or 'catch me up'.
 Get the user back into flow on an old thread with minimal cognitive load, or
 clear it out if the work is no longer needed.
 
-A "catch up" request authorizes closing this thread's own PRs/issues, posting
+A "catch up" request authorizes closing this thread's own PRs/MRs and issues, posting
 the teammate handoff comment, rebasing with `--force-with-lease`, cleaning up
 task-started resources, and settling on Drop. Never merge or close a teammate's
-PR. Use `leaving-pr-comments` for every GitHub comment.
+PR/MR. Use `leaving-pr-comments` for every GitHub comment if available.
+On GitLab, follow the project’s commenting conventions.
 
 ## 1. Check if the work is still needed
 
-Fetch latest `origin` and verify against live GitHub and the current default
+Fetch latest `origin` and verify against live GitHub or GitLab state and the current default
 branch:
 
-- Was our PR already merged or closed?
+- Was our PR/MR already merged or closed?
 - Does the problem still exist on the default branch (not fixed, removed, or
   obsoleted by newer architecture)?
 - Is a core teammate already further along (merged fix or further-along open
-  PR)?
+  PR/MR)?
 - Is it still significant enough to deserve the user's attention?
 
 Choose **DROP** only when the evidence is clear. Choose **CONTINUE** when the
@@ -30,10 +31,10 @@ work is still needed or when dropping is a borderline call.
 
 ## 2A. DROP — close, notify, clean up, settle
 
-1. **Close:** Close this thread's open PR(s) and obsolete issues we opened,
-   with a one-line reason. If closing in favor of a teammate's *open* PR, leave
-   the shared bug/feature issue open for their PR to close.
-2. **Notify:** If closed in favor of a teammate's open PR, comment on their PR
+1. **Close:** Close this thread's open PR(s)/MR(s) and obsolete issues we opened,
+   with a one-line reason. If closing in favor of a teammate's *open* PR/MR, leave
+   the shared bug/feature issue open for their PR/MR to close.
+2. **Notify:** If closed in favor of a teammate's open PR/MR, comment on their PR/MR
    saying ours (link it) was closed in favor of theirs and asking them to let
    the user know directly if theirs won't merge.
 3. **Clean up:** Stop task-started processes and resources (dev servers,
@@ -49,7 +50,7 @@ work is still needed or when dropping is a borderline call.
 ## 2B. CONTINUE — modernize and ELI5
 
 1. **Modernize:**
-   - Check base-branch changes since divergence for conceptual conflicts
+   - Check base/target branch changes since divergence for conceptual conflicts
      (changed APIs, invariants, or deleted/moved paths) — a clean rebase does
      not prove the implementation still fits.
    - If the goal still holds but the implementation no longer fits, stop before
@@ -58,13 +59,13 @@ work is still needed or when dropping is a borderline call.
      if the active one has uncommitted user edits), verify intent with
      `git range-diff`, run focused checks for the touched area, and push with
      `--force-with-lease` against the pre-rebase head SHA.
-   - With no PR yet, rebase a clean local branch onto latest base and leave
+   - With no PR/MR yet, rebase a clean local branch onto latest base and leave
      dirty edits untouched.
 2. **ELI5:** Leave the thread unsettled and summarize in plain English so the
    user can scan it in 15 seconds (no commit logs or diff play-by-play):
    - **What this is:** one sentence on the problem and why it still matters.
-   - **Where it's at:** PR/issue link, what's built, rebase/rework status, and
-     live CI/review state.
+   - **Where it's at:** PR/MR/issue link, what's built, rebase/rework status, and
+     live CI checks or pipeline status and review state.
    - **What's left:** 1–3 bullets on actual blockers or remaining work.
    - **Next step:** one concrete action or single decision, recommendation
      first.
