@@ -380,8 +380,12 @@ get_vpns | while read -r iface addr nroutes nbad badvia subnetvia; do
     if [ -n "$TAILSCALE_IFACE" ] && [ "$subnetvia" = "$TAILSCALE_IFACE" ]; then
         echo "Tailscale exit node is capturing this VPN | color=red"
         echo "Fix: Tailscale ▸ Exit Nodes ▸ Allow Local Network Access, then Repair | color=red"
-    elif [ "$nbad" -gt 0 ] || [ "$subnetvia" != "-" ]; then
-        echo "Routes misrouted via $VIA: VPN unreachable | color=red"
+    elif [ "$nbad" -gt 0 ]; then
+        echo "$nbad routes misrouted via $VIA: VPN unreachable | color=red"
+    elif [ "$subnetvia" != "-" ]; then
+        # Its routes still work (their gateway was resolved when added), but
+        # the gateway itself is unreachable and a reconnect will misroute all.
+        echo "VPN subnet routed via $subnetvia: a reconnect will break it | color=orange"
     elif [ "$nroutes" -eq 0 ]; then
         echo "No routes: nothing goes through it | color=orange"
     fi
