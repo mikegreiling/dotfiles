@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#
+# (Re)load the LaunchAgent that refreshes the xbar ip-addr plugin on network
+# changes. The hashes make chezmoi re-run this whenever either file changes:
+#   plist:   {{ include "private_Library/LaunchAgents/me.greiling.xbar-netwatch.plist.tmpl" | sha256sum }}
+#   watcher: {{ include "private_Library/private_Application Support/xbar/executable_netwatch.sh" | sha256sum }}
+#
+set -eu
+
+label=me.greiling.xbar-netwatch
+domain="gui/$(id -u)"
+launchctl bootout "$domain/$label" 2> /dev/null || true
+launchctl bootstrap "$domain" "$HOME/Library/LaunchAgents/$label.plist"
+echo "Loaded $label (refreshes xbar's ip-addr plugin on network changes)."

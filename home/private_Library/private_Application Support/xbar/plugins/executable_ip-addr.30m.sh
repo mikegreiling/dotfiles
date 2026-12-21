@@ -147,12 +147,28 @@ get_tether() {
     fi
 }
 
-# Print "<iface> <ipv4> <routes> <hijacked> <hijacker>" for each VPN tunnel
-# interface, skipping Tailscale's (CGNAT 100.64.0.0/10 address). <routes>
-# counts gateway routes on the interface; <hijacked> counts routes whose
-# gateway is in the VPN's /24 but which sit on another interface -- e.g. a
-# Tailscale exit node without LAN access captures the VPN's subnet, and the
-# VPN's routes then resolve their gateway through Tailscale's utun.
+# awk helper: normalize a netstat destination ("10.10/20", "192.168.217",
+# "35.247.85.19/32") to full a.b.c.d/len form.
+AWK_NORM='function norm(d,  m, n, o, i, s) {
+    m = ""
+    if (index(d, "/")) { m = substr(d, index(d, "/") + 1); d = substr(d, 1, index(d, "/") - 1) }
+    n = split(d, o, ".")
+    if (m == "") m = n * 8
+    s = o[1]
+    for (i = 2; i <= 4; i++) s = s "." (i <= n ? o[i] : 0)
+    return s "/" m
+}'
+
+# Print "<iface> <ipv4> <routes> <misrouted> <misrouted-via> <subnet-via>" for
+# each VPN tunnel interface, skipping Tailscale's (CGNAT 100.64.0.0/10).
+#   <routes>     gateway routes on the VPN's interface
+#   <misrouted>  routes whose gateway is in the VPN's /24 but which sit on
+#                another interface (<misrouted-via>), so the VPN is unreachable
+#   <subnet-via> interface holding the VPN's own /24 if not the VPN ("-" if ok)
+# How it happens: a Tailscale exit node without "Allow Local Network Access"
+# claims the VPN's /24; or a reconnect after a network switch finds a stale
+# /24 route via the old router ("File exists"). Either way the VPN's routes
+# then resolve their gateway through the wrong interface.
 get_vpns() {
     local routes
     routes=$(with_timeout 2 netstat -rn -f inet 2> /dev/null)
@@ -162,13 +178,47 @@ get_vpns() {
             split($2, o, ".")
             if (!(o[1] == 100 && o[2] >= 64 && o[2] <= 127)) print i, $2
         }' | while read -r iface addr; do
-        echo "$routes" | awk -v i="$iface" -v a="$addr" '
-            BEGIN { n = split(a, o, "."); net = o[1] "." o[2] "." o[3] "." }
+        echo "$routes" | awk -v i="$iface" -v a="$addr" "$AWK_NORM"'
+            BEGIN { split(a, o, "."); net = o[1] "." o[2] "." o[3] "."; sub24 = net "0/24" }
             $3 ~ /G/ && $NF == i { own++ }
-            $3 ~ /G/ && $NF != i && index($2, net) == 1 && $2 != a { hij++; by = $NF }
-            END { print i, a, own + 0, hij + 0, (by == "" ? "-" : by) }' 
+            $3 ~ /G/ && $NF != i && index($2, net) == 1 && $2 != a { bad++; by = $NF }
+            $1 !~ /^[a-z]/ && norm($1) == sub24 && $NF != i { sub_on = $NF }
+            END { print i, a, own + 0, bad + 0, (by == "" ? "-" : by), (sub_on == "" ? "-" : sub_on) }'
     done
 }
+
+# Menu action: put VPN $1's routes back on its own interface, as root via the
+# standard macOS admin prompt. Deletes a stale /24 route on another interface,
+# re-adds the /24 on the VPN, then deletes and re-adds each misrouted route so
+# its gateway resolves through the VPN again. No VPN reconnect needed.
+repair_vpn() {
+    local iface=$1 addr cmds
+    [[ $iface =~ ^(utun|ipsec|ppp)[0-9]+$ ]] || exit 1
+    addr=$(ifconfig "$iface" 2> /dev/null | awk '/^\tinet / {print $2; exit}')
+    [[ $addr =~ $IPV4_RE ]] || exit 1
+    cmds=$(netstat -rn -f inet | awk -v i="$iface" -v a="$addr" "$AWK_NORM"'
+        BEGIN { split(a, o, "."); net = o[1] "." o[2] "." o[3] "."; sub24 = net "0/24" }
+        $1 !~ /^[a-z]/ && norm($1) == sub24 {
+            if ($NF == i) have = 1; else print "route -n delete -net " sub24 " " $2 ";"
+        }
+        $3 ~ /G/ && $NF != i && index($2, net) == 1 && $2 != a { d[norm($1)] = $2 }
+        END {
+            if (!have) print "route -n add -net " sub24 " -interface " i ";"
+            for (k in d) print "route -n delete -net " k "; route -n add -net " k " " d[k] ";"
+        }')
+    # Everything in $cmds came from netstat/ifconfig; refuse anything but the
+    # expected characters before handing it to a root shell.
+    [ -n "$cmds" ] || exit 0
+    if [[ $cmds =~ [^-a-z0-9./\;\ $'\n'] ]]; then
+        exit 1
+    fi
+    osascript -e "do shell script \"$(echo "$cmds" | tr '\n' ' ')\" with administrator privileges" > /dev/null 2>&1
+}
+
+if [ "$1" = "repair-vpn" ]; then
+    repair_vpn "$2"
+    exit 0
+fi
 
 # Best-effort VPN name. Tunnels can't be tied to a utun without root, so name
 # it only when exactly one non-Tailscale VPN is connected: a NetworkExtension
@@ -320,17 +370,23 @@ elif [ -n "$LOCAL_IP" ]; then
 fi
 
 # 3. Split-tunnel VPNs (don't change the public IP).
-get_vpns | while read -r iface addr nroutes nhijacked hijacker; do
+get_vpns | while read -r iface addr nroutes nbad badvia subnetvia; do
     [ "$iface" = "$FULL_VPN" ] && continue
     echo "---"
-    echo "$(vpn_name) · split tunnel · $iface"
+    echo "$(vpn_name) · split tunnel · $((nroutes + nbad)) routes · $iface"
     copy_item "$addr"
-    if [ "$nhijacked" -gt 0 ]; then
-        HIJACKER=$hijacker
-        [ "$hijacker" = "$TAILSCALE_IFACE" ] && HIJACKER="Tailscale ($hijacker)"
-        echo "$nhijacked routes captured by $HIJACKER: VPN unreachable | color=red"
+    VIA=$badvia
+    [ "$VIA" = "-" ] && VIA=$subnetvia
+    if [ -n "$TAILSCALE_IFACE" ] && [ "$subnetvia" = "$TAILSCALE_IFACE" ]; then
+        echo "Tailscale exit node is capturing this VPN | color=red"
+        echo "Fix: Tailscale ▸ Exit Nodes ▸ Allow Local Network Access, then Repair | color=red"
+    elif [ "$nbad" -gt 0 ] || [ "$subnetvia" != "-" ]; then
+        echo "Routes misrouted via $VIA: VPN unreachable | color=red"
     elif [ "$nroutes" -eq 0 ]; then
         echo "No routes: nothing goes through it | color=orange"
+    fi
+    if [ "$nbad" -gt 0 ] || [ "$subnetvia" != "-" ]; then
+        echo "Repair routes (asks for admin password) | bash='$0' param1=repair-vpn param2=$iface terminal=false refresh=true"
     fi
 done
 
