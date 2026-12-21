@@ -1,4 +1,4 @@
 theme = Catppuccin Mocha
-shell-integration-features = sudo
+shell-integration-features = sudo,ssh-terminfo,ssh-env
 
 

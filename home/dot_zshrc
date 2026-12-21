@@ -1,6 +1,19 @@
 # Load our common env exports
 source ~/.config/exports;
 
+# Over SSH, the client's TERM may name a terminal this machine has no terminfo
+# entry for (e.g. Ghostty's `xterm-ghostty`), which garbles ZLE redraws and
+# breaks `clear`. Ghostty.app bundles the entry but only exposes it to its own
+# child shells via TERMINFO, so borrow it when installed; otherwise fall back
+# to the universally understood xterm-256color.
+if [[ -n "$SSH_CONNECTION" && -n "$TERM" ]] && ! infocmp "$TERM" &>/dev/null; then
+  if [[ "$TERM" == xterm-ghostty && -d /Applications/Ghostty.app/Contents/Resources/terminfo ]]; then
+    export TERMINFO=/Applications/Ghostty.app/Contents/Resources/terminfo
+  else
+    export TERM=xterm-256color
+  fi
+fi
+
 # Determine whether to load the full custom prompt.
 # LLM agent shells must never load it.
 function _zsh_load_custom_prompt() {
