@@ -1,5 +1,14 @@
 #!/bin/bash
 
+# Shows the public IP in the menu bar, prefixed with a mark for its provenance:
+#   ⤷  traffic leaves via a tunnel (Tailscale exit node, or a full-tunnel VPN)
+#   ↯  tethered to a phone hotspot (shown only when no tunnel -- behind a
+#      tunnel the public IP is the same either way)
+#   ⚡︎ ?.?.?.?  no public IP; the dropdown says why
+# Split-tunnel VPNs and tethering under a tunnel are noted in the dropdown only.
+#
+# Must stay compatible with macOS's /bin/bash 3.2.
+
 # Handle copy/paste if requested
 if [ "$1" = "copy" ]; then
     # Copy the requested string to clipboard
@@ -9,9 +18,9 @@ fi
 PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 IPV4_RE='^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$'
 
-# Appended to the menu-bar title when a Tailscale exit node is in use.
-# Plain text arrow (U+21E2) -- not an emoji, takes the menu bar's text color.
-EXIT_NODE_MARK='⇢'
+# Plain text glyphs (not emoji), so they take the menu bar's text color.
+TUNNEL_MARK='⤷'
+TETHER_MARK='↯'
 
 # Run a command, killing it after $1 seconds. Pure bash, because xbar's PATH
 # has no coreutils `timeout`.
@@ -43,14 +52,23 @@ with_timeout() {
 # NOTE: do NOT fall back to "dig whoami.akamai.net" via the system resolver --
 # that returns the recursive resolver's egress address (e.g. a Google IP when
 # 8.8.8.8 is configured), not ours.
+#
+# With an interface (and optionally its IPv4 address) as $1/$2, every query is
+# bound to that interface, which bypasses a full-tunnel VPN (e.g. a Tailscale
+# exit node) for just these requests -- the tunnel itself is untouched.
 get_public_ip() {
-    local ip
+    local ip iface=$1 src=$2
+    local dig_bind=() curl_bind=()
+    [ -n "$iface" ] && curl_bind=(--interface "$iface")
+    [ -n "$src" ] && dig_bind=(-b "$src")
 
     # 1. Direct DNS query to Akamai's authoritative server (~20ms when it works)
-    ip=$(with_timeout 3 dig whoami.akamai.net. @ns1-1.akamaitech.net. +time=1 +tries=1 +short 2> /dev/null)
-    if [[ $ip =~ $IPV4_RE ]]; then
-        echo "$ip"
-        return 0
+    if [ -z "$iface" ] || [ -n "$src" ]; then
+        ip=$(with_timeout 3 dig whoami.akamai.net. @ns1-1.akamaitech.net. +time=1 +tries=1 +short "${dig_bind[@]}" 2> /dev/null)
+        if [[ $ip =~ $IPV4_RE ]]; then
+            echo "$ip"
+            return 0
+        fi
     fi
 
     # 2. HTTPS fallbacks, in order
@@ -61,7 +79,7 @@ get_public_ip() {
         https://icanhazip.com \
         https://ifconfig.me/ip
     do
-        ip=$(with_timeout 4 curl -4 -fsS --connect-timeout 2 --max-time 3 "$url" 2> /dev/null | tr -d '[:space:]')
+        ip=$(with_timeout 4 curl -4 -fsS --connect-timeout 2 --max-time 3 "${curl_bind[@]}" "$url" 2> /dev/null | tr -d '[:space:]')
         if [[ $ip =~ $IPV4_RE ]]; then
             echo "$ip"
             return 0
@@ -71,9 +89,8 @@ get_public_ip() {
     return 1
 }
 
-# Print the HostName of the Tailscale exit node in use (if any, and online).
-# Prints nothing -- and so shows no indicator -- if the CLI or jq is missing,
-# slow, or Tailscale is not running.
+# If a Tailscale exit node is selected, print "online|offline <HostName>".
+# Prints nothing if the CLI or jq is missing, slow, or Tailscale isn't running.
 get_exit_node() {
     local cli
     for cli in \
@@ -88,8 +105,62 @@ get_exit_node() {
 
     with_timeout 2 "$cli" status --json 2> /dev/null < /dev/null \
         | jq -r '.ExitNodeStatus as $e
-            | select($e != null and $e.Online)
-            | ([.Peer[]? | select(.ID == $e.ID) | .HostName][0] // "exit node")' 2> /dev/null
+            | select($e != null)
+            | (if $e.Online then "online" else "offline" end) + " "
+              + ([.Peer[]? | select(.ID == $e.ID) | .HostName][0] // "exit node")' 2> /dev/null
+}
+
+# Print a description if adapter $1 is a phone tether, else nothing. Local
+# checks only; $SUMMARY must hold `ipconfig getsummary $1`.
+#   - iPhone over USB / Bluetooth PAN: identified by the hardware port name.
+#   - iPhone Personal Hotspot over Wi-Fi (incl. Instant Hotspot): iOS hands out
+#     172.20.10.0/28 with the phone at 172.20.10.1 -- unless the carrier is
+#     IPv6-only (e.g. T-Mobile), when there is no DHCP at all and macOS runs
+#     CLAT (192.0.0.2). macOS flags hotspots as IsExpensive either way.
+# IPADDR_TEST_ROUTER / _PORT / _EXPENSIVE override the lookups for testing.
+get_tether() {
+    local iface=$1 router port expensive
+    router=${IPADDR_TEST_ROUTER:-$(with_timeout 2 ipconfig getoption "$iface" router 2> /dev/null)}
+    port=${IPADDR_TEST_PORT:-$(with_timeout 2 networksetup -listallhardwareports 2> /dev/null \
+        | awk -v d="$iface" '/^Hardware Port:/ {sub(/^Hardware Port: /, ""); p = $0} $0 == "Device: " d {print p; exit}')}
+    expensive=${IPADDR_TEST_EXPENSIVE:-$(echo "$SUMMARY" | awk '$1 == "IsExpensive" {print $3; exit}')}
+
+    case "$port" in
+        *iPhone*) echo "$port"; return ;;
+        "Bluetooth PAN") echo "Bluetooth PAN"; return ;;
+    esac
+    if [ "$router" = "172.20.10.1" ]; then
+        echo "iPhone hotspot"
+    elif [ "$expensive" = "TRUE" ]; then
+        echo "hotspot"
+    fi
+}
+
+# Print "<iface> <ipv4> <gateway-route-count>" for each VPN tunnel interface,
+# skipping Tailscale's (CGNAT 100.64.0.0/10 address).
+get_vpns() {
+    local routes
+    routes=$(with_timeout 2 netstat -rn -f inet 2> /dev/null)
+    with_timeout 2 ifconfig 2> /dev/null | awk '
+        /^[a-z]/ { i = $1; sub(/:$/, "", i) }
+        /^\tinet / && i ~ /^(utun|ipsec|ppp)/ {
+            split($2, o, ".")
+            if (!(o[1] == 100 && o[2] >= 64 && o[2] <= 127)) print i, $2
+        }' | while read -r iface addr; do
+        echo "$iface $addr $(echo "$routes" | awk -v i="$iface" '$NF == i && $3 ~ /G/' | wc -l | tr -d ' ')"
+    done
+}
+
+vpn_name() {
+    if with_timeout 2 pgrep -q pritunl-openvpn; then
+        echo "Pritunl VPN"
+    else
+        echo "VPN"
+    fi
+}
+
+copy_item() {  # label-less clickable item that copies $1
+    echo "$1 | terminal=false bash='$0' param1=copy param2='$1'"
 }
 
 # The physical adapter: the first default route that isn't a tunnel. With a
@@ -105,33 +176,116 @@ if [ -z "$ACTIVE_ADAPTER" ]
 then
     echo "⚡︎ ?.?.?.?"
     echo "---"
-    echo "no connection"
-else
-    LOCAL_IP=$(with_timeout 2 ipconfig getifaddr "$ACTIVE_ADAPTER")
-    PUBLIC_IP=$(get_public_ip)
-
-    EXIT_NODE=
-    [[ $DEFAULT_ADAPTER == utun* ]] && EXIT_NODE=$(get_exit_node)
-    TITLE_SUFFIX=
-    [ -n "$EXIT_NODE" ] && TITLE_SUFFIX=" $EXIT_NODE_MARK"
-
-    if [ -z "$PUBLIC_IP" ]
-    then
-        echo "⚡︎ ?.?.?.?$TITLE_SUFFIX"
-        echo "---"
-        echo "Public IP:"
-        echo "unknown"
+    SELF_ASSIGNED=$(with_timeout 2 ifconfig 2> /dev/null | awk '
+        /^[a-z]/ { i = $1; sub(/:$/, "", i) }
+        /^\tinet 169\.254\./ { print i, $2; exit }')
+    if [ -n "$SELF_ASSIGNED" ]; then
+        echo "No connection: DHCP failed"
+        echo "Self-assigned ${SELF_ASSIGNED#* } on ${SELF_ASSIGNED%% *} | color=gray"
     else
-        echo "$PUBLIC_IP$TITLE_SUFFIX"
-        echo "---"
-        echo "Public IP:"
-        echo "$PUBLIC_IP | color=green terminal=false bash='$0' param1=copy param2='$PUBLIC_IP'"
+        echo "No connection"
     fi
-    if [ -n "$EXIT_NODE" ]
-    then
-        echo "$EXIT_NODE_MARK via Tailscale exit node: $EXIT_NODE"
-    fi
-    echo "Local IP ($ACTIVE_ADAPTER):"
-    echo "$LOCAL_IP | terminal=false bash='$0' param1=copy param2='$LOCAL_IP'"
-    echo "(click to copy)"
+    exit 0
 fi
+
+SUMMARY=$(with_timeout 2 ipconfig getsummary "$ACTIVE_ADAPTER" 2> /dev/null)
+LOCAL_IP=$(with_timeout 2 ipconfig getifaddr "$ACTIVE_ADAPTER")
+[ -z "$LOCAL_IP" ] && LOCAL_IP=$(with_timeout 2 ifconfig "$ACTIVE_ADAPTER" 2> /dev/null | awk '/^\tinet / {print $2; exit}')
+CLAT=
+echo "$SUMMARY" | grep -q 'CLAT46Active : TRUE' && CLAT=1
+LOCAL_IP6=
+[ -n "$CLAT" ] && LOCAL_IP6=$(with_timeout 2 ifconfig "$ACTIVE_ADAPTER" 2> /dev/null \
+    | awk '/^\tinet6 / && $2 !~ /^fe80/ && / secured/ && !/temporary|clat46/ {print $2; exit}')
+
+PUBLIC_IP=$(get_public_ip)
+
+read -r EXIT_NODE_STATE EXIT_NODE <<< "$(get_exit_node)"
+TETHER=$(get_tether "$ACTIVE_ADAPTER")
+
+# A full-tunnel VPN other than Tailscale owns the default route.
+FULL_VPN=
+if [[ $DEFAULT_ADAPTER =~ ^(utun|ipsec|ppp) ]] && [ -z "$EXIT_NODE" ]; then
+    FULL_VPN=$DEFAULT_ADAPTER
+fi
+
+TITLE_PREFIX=
+[ -n "$TETHER" ] && TITLE_PREFIX=$TETHER_MARK
+TUNNEL=
+if [ -n "$EXIT_NODE" ]; then
+    TUNNEL=$EXIT_NODE
+elif [ -n "$FULL_VPN" ]; then
+    TUNNEL="$(vpn_name) ($FULL_VPN)"
+fi
+DIRECT_IP=
+if [ -n "$TUNNEL" ]; then
+    TITLE_PREFIX=$TUNNEL_MARK
+    # What our public IP would be without the tunnel.
+    SRC=
+    [[ $LOCAL_IP =~ $IPV4_RE ]] && SRC=$LOCAL_IP
+    DIRECT_IP=$(get_public_ip "$ACTIVE_ADAPTER" "$SRC")
+fi
+
+# Why is there no public IP? Ask Apple's captive-portal probe (what macOS
+# itself uses), bound to the physical adapter so a dead tunnel can't mask it.
+WHY_NO_IP=
+if [ -z "$PUBLIC_IP" ]; then
+    PROBE=$(with_timeout 4 curl -sS --connect-timeout 2 --max-time 3 --interface "$ACTIVE_ADAPTER" \
+        -w '\n%{http_code}' http://captive.apple.com/hotspot-detect.html 2> /dev/null)
+    CODE=${PROBE##*$'\n'}
+    if [ -z "$PROBE" ] || [ "$CODE" = "000" ]; then
+        WHY_NO_IP="No internet access (LAN only?)"
+    elif [ "$CODE" = "200" ] && [[ $PROBE == *Success* ]]; then
+        WHY_NO_IP="Internet reachable, but IP lookups failed"
+    else
+        WHY_NO_IP="Captive portal: click to sign in | href=http://captive.apple.com/hotspot-detect.html"
+    fi
+fi
+
+# --- Title
+if [ -z "$PUBLIC_IP" ]; then
+    echo "${TITLE_PREFIX}⚡︎ ?.?.?.?"
+else
+    echo "${TITLE_PREFIX}${PUBLIC_IP}"
+fi
+echo "---"
+
+# --- Dropdown
+if [ "$EXIT_NODE_STATE" = "offline" ]; then
+    echo "$TUNNEL_MARK Exit node $EXIT_NODE is offline | color=red"
+fi
+echo "Public IP${TUNNEL:+ (via $TUNNEL)}:"
+if [ -n "$PUBLIC_IP" ]; then
+    echo "$PUBLIC_IP | color=green terminal=false bash='$0' param1=copy param2='$PUBLIC_IP'"
+else
+    echo "unknown"
+    echo "$WHY_NO_IP"
+fi
+if [ -n "$TUNNEL" ]; then
+    echo "Direct public IP ($ACTIVE_ADAPTER, bypassing tunnel):"
+    if [ -n "$DIRECT_IP" ]; then copy_item "$DIRECT_IP"; else echo "unknown"; fi
+    if [ -n "$EXIT_NODE" ]; then
+        echo "$TUNNEL_MARK = Tailscale exit node $EXIT_NODE"
+    else
+        echo "$TUNNEL_MARK = full-tunnel $TUNNEL"
+    fi
+fi
+if [ -n "$TETHER" ]; then
+    echo "$TETHER_MARK Tethered: $TETHER ($ACTIVE_ADAPTER)${CLAT:+, IPv6-only + 464XLAT}"
+fi
+
+get_vpns | while read -r iface addr nroutes; do
+    [ "$iface" = "$FULL_VPN" ] && continue
+    [ "$nroutes" -gt 0 ] || continue
+    echo "$(vpn_name), split tunnel ($nroutes routes, $iface):"
+    copy_item "$addr"
+done
+
+if [ -n "$CLAT" ] && [ -n "$LOCAL_IP6" ]; then
+    echo "Local IPv6 ($ACTIVE_ADAPTER):"
+    copy_item "$LOCAL_IP6"
+else
+    echo "Local IP ($ACTIVE_ADAPTER):"
+    copy_item "$LOCAL_IP"
+    [[ $LOCAL_IP == 169.254.* ]] && echo "Self-assigned: DHCP failed | color=gray"
+fi
+echo "(click to copy)"
