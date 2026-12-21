@@ -147,8 +147,12 @@ get_tether() {
     fi
 }
 
-# Print "<iface> <ipv4> <gateway-route-count>" for each VPN tunnel interface,
-# skipping Tailscale's (CGNAT 100.64.0.0/10 address).
+# Print "<iface> <ipv4> <routes> <hijacked> <hijacker>" for each VPN tunnel
+# interface, skipping Tailscale's (CGNAT 100.64.0.0/10 address). <routes>
+# counts gateway routes on the interface; <hijacked> counts routes whose
+# gateway is in the VPN's /24 but which sit on another interface -- e.g. a
+# Tailscale exit node without LAN access captures the VPN's subnet, and the
+# VPN's routes then resolve their gateway through Tailscale's utun.
 get_vpns() {
     local routes
     routes=$(with_timeout 2 netstat -rn -f inet 2> /dev/null)
@@ -158,7 +162,11 @@ get_vpns() {
             split($2, o, ".")
             if (!(o[1] == 100 && o[2] >= 64 && o[2] <= 127)) print i, $2
         }' | while read -r iface addr; do
-        echo "$iface $addr $(echo "$routes" | awk -v i="$iface" '$NF == i && $3 ~ /G/' | wc -l | tr -d ' ')"
+        echo "$routes" | awk -v i="$iface" -v a="$addr" '
+            BEGIN { n = split(a, o, "."); net = o[1] "." o[2] "." o[3] "." }
+            $3 ~ /G/ && $NF == i { own++ }
+            $3 ~ /G/ && $NF != i && index($2, net) == 1 && $2 != a { hij++; by = $NF }
+            END { print i, a, own + 0, hij + 0, (by == "" ? "-" : by) }' 
     done
 }
 
@@ -230,6 +238,9 @@ PUBLIC_IP=$(get_public_ip)
 
 read -r EXIT_NODE_STATE EXIT_NODE <<< "$(get_exit_node)"
 TETHER=$(get_tether "$ACTIVE_ADAPTER")
+TAILSCALE_IFACE=$(with_timeout 2 ifconfig 2> /dev/null | awk '
+    /^[a-z]/ { i = $1; sub(/:$/, "", i) }
+    /^\tinet 100\./ { split($2, o, "."); if (o[2] >= 64 && o[2] <= 127) { print i; exit } }')
 
 # A full-tunnel VPN other than Tailscale owns the default route.
 FULL_VPN=
@@ -309,13 +320,18 @@ elif [ -n "$LOCAL_IP" ]; then
 fi
 
 # 3. Split-tunnel VPNs (don't change the public IP).
-get_vpns | while read -r iface addr nroutes; do
+get_vpns | while read -r iface addr nroutes nhijacked hijacker; do
     [ "$iface" = "$FULL_VPN" ] && continue
     echo "---"
     echo "$(vpn_name) · split tunnel · $iface"
     copy_item "$addr"
-    # Connected but routing nothing (e.g. its routes were displaced).
-    [ "$nroutes" -gt 0 ] || echo "No routes: nothing goes through it | color=orange"
+    if [ "$nhijacked" -gt 0 ]; then
+        HIJACKER=$hijacker
+        [ "$hijacker" = "$TAILSCALE_IFACE" ] && HIJACKER="Tailscale ($hijacker)"
+        echo "$nhijacked routes captured by $HIJACKER: VPN unreachable | color=red"
+    elif [ "$nroutes" -eq 0 ]; then
+        echo "No routes: nothing goes through it | color=orange"
+    fi
 done
 
 # 4. Other connected adapters. Ordinary traffic uses only the primary one
