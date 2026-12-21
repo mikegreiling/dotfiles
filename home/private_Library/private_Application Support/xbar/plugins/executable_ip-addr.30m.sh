@@ -110,29 +110,40 @@ get_exit_node() {
               + ([.Peer[]? | select(.ID == $e.ID) | .HostName][0] // "exit node")' 2> /dev/null
 }
 
-# Print a description if adapter $1 is a phone tether, else nothing. Local
-# checks only; $SUMMARY must hold `ipconfig getsummary $1`.
+# Print the hardware port name of adapter $1 (e.g. "Wi-Fi", "iPhone USB").
+get_port() {
+    with_timeout 2 networksetup -listallhardwareports 2> /dev/null \
+        | awk -v d="$1" '/^Hardware Port:/ {sub(/^Hardware Port: /, ""); p = $0} $0 == "Device: " d {print p; exit}'
+}
+
+# Print what kind of phone tether adapter $1 is, else nothing. Local checks
+# only; uses $PORT and $SUMMARY (`ipconfig getsummary $1`).
 #   - iPhone over USB / Bluetooth PAN: identified by the hardware port name.
 #   - iPhone Personal Hotspot over Wi-Fi (incl. Instant Hotspot): iOS hands out
 #     172.20.10.0/28 with the phone at 172.20.10.1 -- unless the carrier is
 #     IPv6-only (e.g. T-Mobile), when there is no DHCP at all and macOS runs
-#     CLAT (192.0.0.2). macOS flags hotspots as IsExpensive either way.
-# IPADDR_TEST_ROUTER / _PORT / _EXPENSIVE override the lookups for testing.
+#     CLAT (192.0.0.2).
+#   - Android hotspots send DHCP option 43 = "ANDROID_METERED".
+#   - Anything else macOS itself flags as IsExpensive (cellular-backed).
+# IPADDR_TEST_ROUTER / _PORT / _EXPENSIVE / _PACKET override for testing.
 get_tether() {
-    local iface=$1 router port expensive
+    local iface=$1 router port expensive packet
     router=${IPADDR_TEST_ROUTER:-$(with_timeout 2 ipconfig getoption "$iface" router 2> /dev/null)}
-    port=${IPADDR_TEST_PORT:-$(with_timeout 2 networksetup -listallhardwareports 2> /dev/null \
-        | awk -v d="$iface" '/^Hardware Port:/ {sub(/^Hardware Port: /, ""); p = $0} $0 == "Device: " d {print p; exit}')}
+    port=${IPADDR_TEST_PORT:-$PORT}
     expensive=${IPADDR_TEST_EXPENSIVE:-$(echo "$SUMMARY" | awk '$1 == "IsExpensive" {print $3; exit}')}
+    packet=${IPADDR_TEST_PACKET:-$(with_timeout 2 ipconfig getpacket "$iface" 2> /dev/null)}
 
     case "$port" in
         *iPhone*) echo "$port"; return ;;
-        "Bluetooth PAN") echo "Bluetooth PAN"; return ;;
+        "Bluetooth PAN") echo "Bluetooth tether"; return ;;
     esac
     if [ "$router" = "172.20.10.1" ]; then
         echo "iPhone hotspot"
+    elif [[ $packet == *ANDROID_METERED* ]] \
+        || [[ $(echo "$packet" | tr -cd '0-9a-fA-F' | tr 'A-F' 'a-f') == *414e44524f49445f4d455445524544* ]]; then
+        echo "Android hotspot"
     elif [ "$expensive" = "TRUE" ]; then
-        echo "hotspot"
+        echo "Phone hotspot"
     fi
 }
 
@@ -151,16 +162,26 @@ get_vpns() {
     done
 }
 
+# Best-effort VPN name. Tunnels can't be tied to a utun without root, so name
+# it only when exactly one non-Tailscale VPN is connected: a NetworkExtension
+# VPN (WireGuard app, IKEv2, most corporate clients) from `scutil --nc list`,
+# or Pritunl, which runs its own OpenVPN.
 vpn_name() {
-    if with_timeout 2 pgrep -q pritunl-openvpn; then
-        echo "Pritunl VPN"
+    local names
+    names=$(
+        with_timeout 2 scutil --nc list 2> /dev/null \
+            | awk -F'"' '/\(Connected\)/ && !/tailscale/ {print $2}'
+        with_timeout 2 pgrep -q pritunl-openvpn && echo "Pritunl"
+    )
+    if [ -n "$names" ] && [ "$(echo "$names" | wc -l)" -eq 1 ]; then
+        echo "$names"
     else
         echo "VPN"
     fi
 }
 
-copy_item() {  # label-less clickable item that copies $1
-    echo "$1 | terminal=false bash='$0' param1=copy param2='$1'"
+copy_item() {  # "[label  ]value" item that copies only the value
+    echo "${2:+$2  }$1 | terminal=false bash='$0' param1=copy param2='$1'"
 }
 
 # The physical adapter: the first default route that isn't a tunnel. With a
@@ -180,8 +201,8 @@ then
         /^[a-z]/ { i = $1; sub(/:$/, "", i) }
         /^\tinet 169\.254\./ { print i, $2; exit }')
     if [ -n "$SELF_ASSIGNED" ]; then
-        echo "No connection: DHCP failed"
-        echo "Self-assigned ${SELF_ASSIGNED#* } on ${SELF_ASSIGNED%% *} | color=gray"
+        echo "No connection · DHCP failed"
+        echo "Self-assigned  ${SELF_ASSIGNED#* } (${SELF_ASSIGNED%% *})"
     else
         echo "No connection"
     fi
@@ -189,10 +210,18 @@ then
 fi
 
 SUMMARY=$(with_timeout 2 ipconfig getsummary "$ACTIVE_ADAPTER" 2> /dev/null)
+PORT=$(get_port "$ACTIVE_ADAPTER")
 LOCAL_IP=$(with_timeout 2 ipconfig getifaddr "$ACTIVE_ADAPTER")
 [ -z "$LOCAL_IP" ] && LOCAL_IP=$(with_timeout 2 ifconfig "$ACTIVE_ADAPTER" 2> /dev/null | awk '/^\tinet / {print $2; exit}')
 CLAT=
 echo "$SUMMARY" | grep -q 'CLAT46Active : TRUE' && CLAT=1
+# Wi-Fi security, from the same summary. "Open" means no link-layer
+# encryption; OWE ("Enhanced Open") is passwordless but encrypted.
+WIFI_SECURITY=${IPADDR_TEST_SECURITY:-$(echo "$SUMMARY" | awk -F' : ' '$1 ~ /^ *Security$/ {print $2; exit}')}
+OPEN_WIFI=
+case "$(echo "$WIFI_SECURITY" | tr 'a-z' 'A-Z')" in
+    NONE|OPEN) OPEN_WIFI=1 ;;
+esac
 LOCAL_IP6=
 [ -n "$CLAT" ] && LOCAL_IP6=$(with_timeout 2 ifconfig "$ACTIVE_ADAPTER" 2> /dev/null \
     | awk '/^\tinet6 / && $2 !~ /^fe80/ && / secured/ && !/temporary|clat46/ {print $2; exit}')
@@ -210,14 +239,14 @@ fi
 
 TITLE_PREFIX=
 [ -n "$TETHER" ] && TITLE_PREFIX=$TETHER_MARK
-TUNNEL=
+TUNNEL_HEADER=
 if [ -n "$EXIT_NODE" ]; then
-    TUNNEL=$EXIT_NODE
+    TUNNEL_HEADER="$TUNNEL_MARK Tailscale exit node · $EXIT_NODE"
 elif [ -n "$FULL_VPN" ]; then
-    TUNNEL="$(vpn_name) ($FULL_VPN)"
+    TUNNEL_HEADER="$TUNNEL_MARK $(vpn_name) · full tunnel · $FULL_VPN"
 fi
 DIRECT_IP=
-if [ -n "$TUNNEL" ]; then
+if [ -n "$TUNNEL_HEADER" ]; then
     TITLE_PREFIX=$TUNNEL_MARK
     # What our public IP would be without the tunnel.
     SRC=
@@ -233,11 +262,11 @@ if [ -z "$PUBLIC_IP" ]; then
         -w '\n%{http_code}' http://captive.apple.com/hotspot-detect.html 2> /dev/null)
     CODE=${PROBE##*$'\n'}
     if [ -z "$PROBE" ] || [ "$CODE" = "000" ]; then
-        WHY_NO_IP="No internet access (LAN only?)"
+        WHY_NO_IP="No internet access (LAN only?) | color=orange"
     elif [ "$CODE" = "200" ] && [[ $PROBE == *Success* ]]; then
-        WHY_NO_IP="Internet reachable, but IP lookups failed"
+        WHY_NO_IP="Internet reachable, but IP lookups failed | color=orange"
     else
-        WHY_NO_IP="Captive portal: click to sign in | href=http://captive.apple.com/hotspot-detect.html"
+        WHY_NO_IP="Captive portal: click to sign in | color=orange href=http://captive.apple.com/hotspot-detect.html"
     fi
 fi
 
@@ -249,43 +278,58 @@ else
 fi
 echo "---"
 
-# --- Dropdown
-if [ "$EXIT_NODE_STATE" = "offline" ]; then
-    echo "$TUNNEL_MARK Exit node $EXIT_NODE is offline | color=red"
-fi
-echo "Public IP${TUNNEL:+ (via $TUNNEL)}:"
+# --- Dropdown: sections in traffic-path order. Each is a grey header (no
+# action, so xbar greys it), then clickable addresses that copy only the IP.
+
+# 1. Where traffic leaves, and the public IP that results.
+echo "${TUNNEL_HEADER:-Public IP}"
+[ "$EXIT_NODE_STATE" = "offline" ] && echo "Exit node offline: traffic isn't getting out | color=red"
 if [ -n "$PUBLIC_IP" ]; then
     echo "$PUBLIC_IP | color=green terminal=false bash='$0' param1=copy param2='$PUBLIC_IP'"
 else
-    echo "unknown"
+    echo "unavailable"
     echo "$WHY_NO_IP"
 fi
-if [ -n "$TUNNEL" ]; then
-    echo "Direct public IP ($ACTIVE_ADAPTER, bypassing tunnel):"
-    if [ -n "$DIRECT_IP" ]; then copy_item "$DIRECT_IP"; else echo "unknown"; fi
-    if [ -n "$EXIT_NODE" ]; then
-        echo "$TUNNEL_MARK = Tailscale exit node $EXIT_NODE"
-    else
-        echo "$TUNNEL_MARK = full-tunnel $TUNNEL"
-    fi
+echo "---"
+
+# 2. The physical link.
+LINK_HEADER="${PORT:-$ACTIVE_ADAPTER} · $ACTIVE_ADAPTER"
+[ -n "$TETHER" ] && LINK_HEADER="$TETHER_MARK $TETHER · $ACTIVE_ADAPTER"
+[ -n "$CLAT" ] && LINK_HEADER="$LINK_HEADER · IPv6-only"
+echo "$LINK_HEADER"
+[ -n "$OPEN_WIFI" ] && echo "⚠︎ Open Wi-Fi: unencrypted over the air | color=orange"
+if [ -n "$TUNNEL_HEADER" ]; then
+    if [ -n "$DIRECT_IP" ]; then copy_item "$DIRECT_IP" "Direct"; else echo "Direct  unavailable"; fi
 fi
-if [ -n "$TETHER" ]; then
-    echo "$TETHER_MARK Tethered: $TETHER ($ACTIVE_ADAPTER)${CLAT:+, IPv6-only + 464XLAT}"
+if [ -n "$CLAT" ] && [ -n "$LOCAL_IP6" ]; then
+    copy_item "$LOCAL_IP6" "Local"
+elif [ -n "$LOCAL_IP" ]; then
+    copy_item "$LOCAL_IP" "Local"
+    [[ $LOCAL_IP == 169.254.* ]] && echo "Self-assigned: DHCP failed | color=orange"
 fi
 
+# 3. Split-tunnel VPNs (don't change the public IP).
 get_vpns | while read -r iface addr nroutes; do
     [ "$iface" = "$FULL_VPN" ] && continue
-    [ "$nroutes" -gt 0 ] || continue
-    echo "$(vpn_name), split tunnel ($nroutes routes, $iface):"
+    echo "---"
+    echo "$(vpn_name) · split tunnel · $iface"
     copy_item "$addr"
+    # Connected but routing nothing (e.g. its routes were displaced).
+    [ "$nroutes" -gt 0 ] || echo "No routes: nothing goes through it | color=orange"
 done
 
-if [ -n "$CLAT" ] && [ -n "$LOCAL_IP6" ]; then
-    echo "Local IPv6 ($ACTIVE_ADAPTER):"
-    copy_item "$LOCAL_IP6"
-else
-    echo "Local IP ($ACTIVE_ADAPTER):"
-    copy_item "$LOCAL_IP"
-    [[ $LOCAL_IP == 169.254.* ]] && echo "Self-assigned: DHCP failed | color=gray"
+# 4. Other connected adapters. Ordinary traffic uses only the primary one
+# (top of the service order), so these are standby.
+STANDBY=$(with_timeout 2 ifconfig 2> /dev/null | awk -v a="$ACTIVE_ADAPTER" '
+    /^[a-z]/ { i = $1; sub(/:$/, "", i) }
+    /^\tinet / && i ~ /^en[0-9]+$/ && i != a && $2 !~ /^169\.254\./ { print i, $2 }')
+if [ -n "$STANDBY" ]; then
+    echo "---"
+    echo "Standby (not used for normal traffic)"
+    echo "$STANDBY" | while read -r iface addr; do
+        copy_item "$addr" "$(get_port "$iface") · $iface"
+    done
 fi
-echo "(click to copy)"
+
+echo "---"
+echo "Click an address to copy"
