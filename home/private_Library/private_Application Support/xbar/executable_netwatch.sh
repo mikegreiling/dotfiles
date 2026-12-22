@@ -37,7 +37,10 @@ cap_log() {
     printf '%s\n' "$kept" > "$LOG"
 }
 
+# Opening an xbar:// URL launches xbar if it isn't running, so check first: if
+# it was quit, leave it quit. It refreshes everything itself when next opened.
 refresh() {
+    pgrep -xq -U "$UID" xbar || return 0
     cap_log
     echo "$(date '+%F %T') $1" >> "$LOG"
     open -g "xbar://app.xbarapp.com/refreshPlugin?path=$PLUGIN"

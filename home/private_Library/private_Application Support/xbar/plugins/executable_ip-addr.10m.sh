@@ -89,27 +89,6 @@ get_public_ip() {
     return 1
 }
 
-# If a Tailscale exit node is selected, print "online|offline <HostName>".
-# Prints nothing if the CLI or jq is missing, slow, or Tailscale isn't running.
-get_exit_node() {
-    local cli
-    for cli in \
-        /Applications/Tailscale.app/Contents/MacOS/Tailscale \
-        /usr/local/bin/tailscale \
-        /opt/homebrew/bin/tailscale
-    do
-        [ -x "$cli" ] && break
-        cli=
-    done
-    [ -n "$cli" ] && command -v jq > /dev/null || return 0
-
-    with_timeout 2 "$cli" status --json 2> /dev/null < /dev/null \
-        | jq -r '.ExitNodeStatus as $e
-            | select($e != null)
-            | (if $e.Online then "online" else "offline" end) + " "
-              + ([.Peer[]? | select(.ID == $e.ID) | .HostName][0] // "exit node")' 2> /dev/null
-}
-
 # Print the hardware port name of adapter $1 (e.g. "Wi-Fi", "iPhone USB").
 get_port() {
     with_timeout 2 networksetup -listallhardwareports 2> /dev/null \
@@ -251,6 +230,20 @@ ACTIVE_ADAPTER=$(with_timeout 2 netstat -rn -f inet 2> /dev/null \
     | awk '$1 == "default" && $NF !~ /^(utun|ipsec|ppp|gif|stf)/ {print $NF; exit}')
 [ -z "$ACTIVE_ADAPTER" ] && ACTIVE_ADAPTER=$DEFAULT_ADAPTER
 
+# Tailscale state is inferred from interfaces and routes only: connected means
+# a tunnel has a Tailscale (CGNAT 100.64.0.0/10) address, and an exit node is
+# in use when that tunnel also owns the default route.
+#
+# NEVER run the Tailscale CLI here, not even `tailscale status`: on macOS any
+# CLI call starts the VPN extension if it is stopped. Since we refresh on
+# network changes, that restarted it seconds after it was switched off and left
+# the Tailscale app's toggle out of sync.
+TAILSCALE_IFACE=$(with_timeout 2 ifconfig 2> /dev/null | awk '
+    /^[a-z]/ { i = $1; sub(/:$/, "", i) }
+    /^\tinet 100\./ && i ~ /^utun/ { split($2, o, "."); if (o[2] >= 64 && o[2] <= 127) { print i; exit } }')
+EXIT_NODE=
+[ -n "$TAILSCALE_IFACE" ] && [ "$DEFAULT_ADAPTER" = "$TAILSCALE_IFACE" ] && EXIT_NODE=1
+
 if [ -z "$ACTIVE_ADAPTER" ]
 then
     echo "⚡︎ ?.?.?.?"
@@ -286,11 +279,7 @@ LOCAL_IP6=
 
 PUBLIC_IP=$(get_public_ip)
 
-read -r EXIT_NODE_STATE EXIT_NODE <<< "$(get_exit_node)"
 TETHER=$(get_tether "$ACTIVE_ADAPTER")
-TAILSCALE_IFACE=$(with_timeout 2 ifconfig 2> /dev/null | awk '
-    /^[a-z]/ { i = $1; sub(/:$/, "", i) }
-    /^\tinet 100\./ { split($2, o, "."); if (o[2] >= 64 && o[2] <= 127) { print i; exit } }')
 
 # A full-tunnel VPN other than Tailscale owns the default route.
 FULL_VPN=
@@ -302,7 +291,7 @@ TITLE_PREFIX=
 [ -n "$TETHER" ] && TITLE_PREFIX=$TETHER_MARK
 TUNNEL_HEADER=
 if [ -n "$EXIT_NODE" ]; then
-    TUNNEL_HEADER="$TUNNEL_MARK Tailscale exit node · $EXIT_NODE"
+    TUNNEL_HEADER="$TUNNEL_MARK Tailscale exit node · $TAILSCALE_IFACE"
 elif [ -n "$FULL_VPN" ]; then
     TUNNEL_HEADER="$TUNNEL_MARK $(vpn_name) · full tunnel · $FULL_VPN"
 fi
@@ -344,7 +333,7 @@ echo "---"
 
 # 1. Where traffic leaves, and the public IP that results.
 echo "${TUNNEL_HEADER:-Public IP}"
-[ "$EXIT_NODE_STATE" = "offline" ] && echo "Exit node offline: traffic isn't getting out | color=red"
+[ -n "$EXIT_NODE" ] && [ -z "$PUBLIC_IP" ] && echo "No traffic getting out through the exit node | color=red"
 if [ -n "$PUBLIC_IP" ]; then
     echo "$PUBLIC_IP | color=green terminal=false bash='$0' param1=copy param2='$PUBLIC_IP'"
 else
