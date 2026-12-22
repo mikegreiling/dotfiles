@@ -1,3 +1,6 @@
 # Replaced by import-claude-session; retire the old skill on existing machines.
 .claude/skills/harness-handoff
 .agents/skills/harness-handoff
+
+# xbar ip-addr plugin now refreshes every 10m (renamed from the 30m file).
+Library/Application Support/xbar/plugins/ip-addr.30m.sh

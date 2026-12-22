@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Refresh the xbar ip-addr plugin as soon as the network changes, instead of
-# waiting for its 30-minute timer. Run by the me.greiling.xbar-netwatch
+# waiting for its 10-minute timer. Run by the me.greiling.xbar-netwatch
 # LaunchAgent; lives outside plugins/ so xbar doesn't run it as a plugin.
 #
 # `scutil`'s n.watch prints a few lines per change to a watched key. Changes
@@ -22,9 +22,25 @@ n.add State:/Network/Interface/[^/]+/IPv4 pattern
 n.add State:/Network/Interface/[^/]+/Link pattern
 n.watch'
 
+PLUGIN=ip-addr.10m.sh
+
+# Log each refresh here (written by us, not launchd, so trimming is safe; any
+# errors go to xbar-netwatch.err.log via the plist). Keep it small: past
+# 256 KB, keep the last 500 lines.
+LOG="$HOME/Library/Logs/xbar-netwatch.log"
+cap_log() {
+    local size
+    size=$(stat -f %z "$LOG" 2> /dev/null) || return 0
+    [ "$size" -gt 262144 ] || return 0
+    local kept
+    kept=$(tail -n 500 "$LOG")
+    printf '%s\n' "$kept" > "$LOG"
+}
+
 refresh() {
-    echo "$(date '+%F %T') $1"
-    open -g 'xbar://app.xbarapp.com/refreshPlugin?path=ip-addr.30m.sh'
+    cap_log
+    echo "$(date '+%F %T') $1" >> "$LOG"
+    open -g "xbar://app.xbarapp.com/refreshPlugin?path=$PLUGIN"
 }
 
 followups=
